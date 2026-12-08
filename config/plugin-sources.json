@@ -5,7 +5,7 @@
   "install-per-monitor-workspaces.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-per-monitor-workspaces.git", "pin": "cfaea278b09f326088cc929a83429d89929ea9c8"},
   "install-fluentbird.sh": {"source": "https://github.com/Deathbyteacup/fluentbird.git", "pin": "aec46b35aebde03c0da5575fa54692c3eac09585"},
   "install-hyprmoncfg.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-hyprmoncfg.git", "pin": "6f9756bdc10ca594cd89effdf38b9af2b4bd190a"},
-  "install-lock-explorer.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-lock-explorer.git", "pin": "6b0167d45689e45cb05f50bbb0288942984e4b79"},
+  "install-lock-explorer.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-lock-explorer.git", "pin": "47a9a8a26ebc41c0215dba5a2553b5ffccd0fdf0"},
   "install-omaland.sh": {"source": "https://github.com/priyeshbhawsar15/omaland.git", "pin": "853f340b33538dd12f3c68606e3cbb9d629b10e6"},
   "install-calendar.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-calendar.git", "pin": "d4d452d4fb801461bc517187ab0d551460c9b460"},
   "install-omniroute-quota.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git", "pin": "aa2d521df53415b5e06d1359447d8a2f512e0f5d"},
