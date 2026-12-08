@@ -264,7 +264,7 @@ def inspect(preflight=False, dotfiles=None, profile_path=None):
         database = Path.home() / '.config/HyperHDR/db/hyperhdr.db'
         token, picked = command(['sqlite3', '-readonly', str(database), 'select count(*) from auth where length(portal_token) > 0'])
         ready = code == 0 and token == 0 and picked.strip() not in ('', '0')
-        add('readiness:hyperhdr', 'ok' if ready else 'pending', 'HyperHDR is capturing; verify strip order with ambilight test.' if ready else 'Start hyperhdr.service and pick the main monitor in the screen-share dialog.')
+        add('readiness:hyperhdr', 'ok' if ready else 'pending', 'HyperHDR is capturing; verify strip order with ambilight test.' if ready else 'Start hyperhdr.service; it selects the main OLED without a screen-share dialog.')
     if 'install-greeter-no-audio.sh' in selected:
         guard = (ROOT / 'audio/greeter-no-audio.conf').read_bytes()
         unit_root = Path(os.environ.get('ARCH_SETUPS_SYSTEMD_USER_DIR', '/etc/systemd/user'))

@@ -47,12 +47,24 @@ wled-limits [--check]`, `ambilight verify-db`.
   512 px width, using about 18% of one CPU core. Hyprland's screencopy already delivers SDR-mapped
   frames with `cm = "hdr"`, so HyperHDR's HDR tone mapping stays off. The screen-share choice is
   stored as a restore token in HyperHDR's database (`xdph` has `allow_token_by_default`).
+- **No screen-share dialog**: each restore token is single-use, so a capture that fails to start
+  (for example after PipeWire restarts under a running portal) leaves HyperHDR without a token. It
+  retries every ~14 s, and before this change every retry opened the picker. `xdph.conf` now runs
+  `~/.local/bin/ambilight-share-picker` (`share-picker.py`) as its picker. xdph does not say who is
+  asking, so the picker reads the pending portal requests and the PID of each caller's D-Bus
+  connection. A caller counts as HyperHDR only when it is `/usr/bin/hyperhdr` running inside
+  `hyperhdr.service` (the process name is ignored, since any program can set it), so other apps
+  cannot use this to capture the screen silently. When HyperHDR is the only screen-sharing app waiting, it prints the main OLED
+  (`Microstep MAG321UP`, looked up by description, so a changed port name does not matter) with the
+  restore flag. Otherwise, or on any error, it opens `hyprland-preview-share-picker` as usual, so
+  browser and call screen sharing stay interactive. If capture keeps failing after PipeWire was
+  restarted, restart the portal: `systemctl --user restart xdg-desktop-portal-hyprland xdg-desktop-portal hyperhdr`.
 - **Capture watchdog**: at login HyperHDR sometimes never receives the screen-cast portal's
   `CreateSession` reply and never retries, so no frames arrive and every zone switches off
   (`No source left`). `ambilight capture-check` runs as `ExecStartPost` and fails the start when the
   capture input is not active within 30 s, so systemd restarts HyperHDR (at most 5 tries in 10 min).
-  It is skipped while no screen-share choice is saved, so the first-run picker is never interrupted,
-  and while screen capture is switched off in the web UI.
+  It is skipped while no screen-share choice is saved, and while screen capture is switched off in
+  the web UI.
 - **Database ownership**: HyperHDR's admin API needs the web-UI password, so layout changes are
   written to `~/.config/HyperHDR/db/hyperhdr.db` with HyperHDR stopped. `setup-db` only reconciles
   the settings it owns: instances, `device`, `leds`, `smoothing`, `systemControl`, `videoControl`
@@ -68,13 +80,13 @@ wled-limits [--check]`, `ambilight verify-db`.
 ## Enable, disable, remove
 
 - `./install-hyperhdr.sh` installs or reconciles the feature. Reruns report `already installed`.
-- `--disable` stops both services; every WLED returns to its preset.
-- `--remove` also backs up and removes the helper and units. The HyperHDR package, its database and
+- `--disable` stops both services; every WLED returns to its preset and the portal goes back to
+  `hyprland-preview-share-picker`.
+- `--remove` also backs up and removes the helper, picker and units. The HyperHDR package, its database and
   `layout.json` are kept.
 - The keys are bound only while `~/.local/bin/ambilight` exists.
 
 ## Pending acceptance
 
-- On the first start, pick the main monitor in the screen-share dialog.
 - Check each strip with `ambilight test`.
 - Calibrate curtain colour (navy fabric shifts the colour) in HyperHDR's per-instance colour settings.
