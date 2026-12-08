@@ -10,7 +10,7 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[1]
 PINS = {
-    'crmne.hyprmoncfg': ('https://github.com/priyeshbhawsar15/omarchy-hyprmoncfg.git', '6f9756bdc10ca594cd89effdf38b9af2b4bd190a'),
+    'crmne.hyprmoncfg': ('https://github.com/priyeshbhawsar15/omarchy-hyprmoncfg.git', '6c5d2018ab9827efb936845b635bbbdfb7de93bd'),
     'mmsbrggr.per-monitor-workspaces': ('https://github.com/priyeshbhawsar15/omarchy-per-monitor-workspaces.git', 'cfaea278b09f326088cc929a83429d89929ea9c8'),
     'tmn73.calendar': ('https://github.com/priyeshbhawsar15/omarchy-calendar.git', 'd4d452d4fb801461bc517187ab0d551460c9b460'),
 }
