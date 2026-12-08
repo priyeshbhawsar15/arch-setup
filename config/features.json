@@ -16,6 +16,7 @@
   "install-sunshine.sh": {"pending": "Verify Sunshine credentials, Moonlight pairing, LAN/Tailscale firewall access, capture and input."},
   "install-tailscale.sh": {"pending": "Enroll this device with tailscale up; daemon startup alone is not enrollment."},
   "install-keyd.sh": {},
+  "install-greeter-no-audio.sh": {},
   "install-zsh.sh": {},
   "install-hyprland.sh": {"session": true},
   "install-sddm-autologin.sh": {"session": true, "pending": "Verify next-boot automatic login, secure native lock and remote unlocking; enabling does not reboot or restart SDDM."},
