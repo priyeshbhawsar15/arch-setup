@@ -265,6 +265,13 @@ def inspect(preflight=False, dotfiles=None, profile_path=None):
         token, picked = command(['sqlite3', '-readonly', str(database), 'select count(*) from auth where length(portal_token) > 0'])
         ready = code == 0 and token == 0 and picked.strip() not in ('', '0')
         add('readiness:hyperhdr', 'ok' if ready else 'pending', 'HyperHDR is capturing; verify strip order with ambilight test.' if ready else 'Start hyperhdr.service and pick the main monitor in the screen-share dialog.')
+    if 'install-greeter-no-audio.sh' in selected:
+        guard = (ROOT / 'audio/greeter-no-audio.conf').read_bytes()
+        unit_root = Path(os.environ.get('ARCH_SETUPS_SYSTEMD_USER_DIR', '/etc/systemd/user'))
+        good = all((unit_root / (unit + '.d') / '90-arch-setups-greeter-no-audio.conf').is_file()
+                   and (unit_root / (unit + '.d') / '90-arch-setups-greeter-no-audio.conf').read_bytes() == guard
+                   for unit in ('pipewire.socket', 'pipewire.service', 'pipewire-pulse.socket', 'pipewire-pulse.service', 'wireplumber.service'))
+        add('greeter-audio', 'ok' if good else 'error', 'The login screen cannot start PipeWire.' if good else 'Greeter audio guard drop-ins are missing or changed; rerun install-greeter-no-audio.sh.')
     if 'install-hyprland.sh' in selected:
         code, errors = command(['hyprctl', 'configerrors'])
         add('hypr-configuration', 'ok' if code == 0 and not errors.strip() else 'error', 'Live Hyprland configuration is valid.' if code == 0 and not errors.strip() else 'Hyprland reports configuration errors or cannot be queried.')

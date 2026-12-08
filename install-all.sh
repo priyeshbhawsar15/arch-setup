@@ -25,6 +25,7 @@ installers=(
   install-tailscale.sh
   install-sunshine.sh
   install-keyd.sh
+  install-greeter-no-audio.sh
   install-zsh.sh
   install-hyprland.sh
   install-sddm-autologin.sh
