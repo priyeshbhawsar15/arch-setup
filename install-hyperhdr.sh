@@ -14,6 +14,9 @@ package_sha256="6815643c5de17419ad4dc0c022f1798e154a4d94cd2754914c61415bf1200109
 
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 helper="$HOME/.local/bin/ambilight"
+picker="$HOME/.local/bin/ambilight-share-picker"
+xdph_conf="$config_home/hypr/xdph.conf"
+default_picker=hyprland-preview-share-picker
 unit_dir="$config_home/systemd/user"
 units=(hyperhdr.service ambilight-watch.service)
 layout="$HOME/.config/ambilight/layout.json"
@@ -30,13 +33,42 @@ as_root() {
   fi
 }
 
+# xdph reads its picker from xdph.conf when it starts. Set the picker to $1, keeping the rest
+# of the file; return 1 when nothing changed. A third-party picker is never replaced.
+set_xdph_picker() {
+  local want="$1" current
+  current="$(sed -n 's/^[[:space:]]*custom_picker_binary[[:space:]]*=[[:space:]]*//p' "$xdph_conf" 2>/dev/null | tail -n 1)"
+  [[ "$current" != "$want" ]] || return 1
+  case "$current" in
+    "$picker"|"$default_picker"|"") ;;
+    *) log "Refusing to replace the screen-share picker '$current' in $xdph_conf."; exit 1 ;;
+  esac
+  if [[ -e "$xdph_conf" ]]; then backup_feature_paths hyperhdr-xdph "$xdph_conf" >/dev/null; fi
+  mkdir -p -- "$(dirname -- "$xdph_conf")"
+  if [[ -n "$current" ]]; then
+    sed -i "s|^\([[:space:]]*custom_picker_binary[[:space:]]*=[[:space:]]*\).*|\1$want|" "$xdph_conf"
+  elif grep -q '^[[:space:]]*screencopy[[:space:]]*{' "$xdph_conf" 2>/dev/null; then
+    sed -i "/^[[:space:]]*screencopy[[:space:]]*{/a\    custom_picker_binary = $want" "$xdph_conf"
+  else
+    printf 'screencopy {\n    allow_token_by_default = true\n    custom_picker_binary = %s\n}\n' "$want" >>"$xdph_conf"
+  fi
+}
+
+# Hand screen sharing back to the regular picker (only when ours is configured).
+restore_xdph_picker() {
+  grep -q "^[[:space:]]*custom_picker_binary[[:space:]]*=[[:space:]]*$picker\$" "$xdph_conf" 2>/dev/null || return 0
+  set_xdph_picker "$default_picker"
+  systemctl --user try-restart xdg-desktop-portal-hyprland.service 2>/dev/null || true
+}
+
 case "${1:-}" in
   --disable|--remove)
     # Stopping HyperHDR hands every WLED back to its own preset (restoreOriginalState).
     systemctl --user disable --now ambilight-watch.service hyperhdr.service 2>/dev/null || true
+    restore_xdph_picker
     if [[ "$1" == --remove ]]; then
-      backup="$(backup_feature_paths hyperhdr-remove "$helper" "${units[@]/#/$unit_dir/}" "$layout" "$state" "$(dirname -- "$database")")"
-      rm -f -- "$helper" "${units[@]/#/$unit_dir/}"
+      backup="$(backup_feature_paths hyperhdr-remove "$helper" "$picker" "${units[@]/#/$unit_dir/}" "$layout" "$state" "$(dirname -- "$database")")"
+      rm -f -- "$helper" "$picker" "${units[@]/#/$unit_dir/}"
       systemctl --user daemon-reload
       log "Ambilight helper and services removed (backup: $backup). The HyperHDR package, its database and layout.json are kept."
     else
@@ -69,8 +101,8 @@ elif [[ "$installed_version" != "$package_version" ]]; then
 fi
 
 # 2. Helper and user units: refuse foreign files, back up owned ones before updating.
-targets=("$helper" "${units[@]/#/$unit_dir/}")
-sources=("$SCRIPT_DIR/ambilight/ambilight.py" "${units[@]/#/$SCRIPT_DIR/ambilight/}")
+targets=("$helper" "$picker" "${units[@]/#/$unit_dir/}")
+sources=("$SCRIPT_DIR/ambilight/ambilight.py" "$SCRIPT_DIR/ambilight/share-picker.py" "${units[@]/#/$SCRIPT_DIR/ambilight/}")
 for target in "${targets[@]}"; do
   [[ ! -L "$target" ]] || { log "Refusing symlink: $target"; exit 1; }
   if [[ -e "$target" ]] && ! grep -q 'Managed by arch-setups' "$target"; then
@@ -85,11 +117,19 @@ if [[ "$deploy" == true ]]; then
   backup_feature_paths hyperhdr-update "${targets[@]}" >/dev/null
   mkdir -p -- "$(dirname -- "$helper")" "$unit_dir"
   install -m 755 "$SCRIPT_DIR/ambilight/ambilight.py" "$helper"
+  install -m 755 "$SCRIPT_DIR/ambilight/share-picker.py" "$picker"
   for unit in "${units[@]}"; do install -m 644 "$SCRIPT_DIR/ambilight/$unit" "$unit_dir/$unit"; done
   systemctl --user daemon-reload
   changed=true
 fi
-chmod 755 "$helper"
+chmod 755 "$helper" "$picker"
+
+# 2b. Screen-share picker: HyperHDR's requests get the main OLED without a dialog; every other
+#     app still gets the regular picker. xdph only reads its config at start, so restart it.
+if set_xdph_picker "$picker"; then
+  systemctl --user try-restart xdg-desktop-portal-hyprland.service 2>/dev/null || true
+  changed=true
+fi
 
 # 3. Layout (LED counts, directions, WLED hosts): seeded once, then owned by the user.
 if [[ ! -e "$layout" ]]; then
@@ -132,6 +172,6 @@ fi
 
 if [[ "$changed" == false ]]; then log 'HyperHDR ambilight already installed.'; else log 'HyperHDR ambilight installed and enabled.'; fi
 if ! sqlite3 -readonly "$database" "select 1 from auth where length(portal_token) > 0" 2>/dev/null | grep -q 1; then
-  log 'Pending: pick the main monitor in the screen-share dialog HyperHDR opens; the choice is remembered.'
+  log 'Pending: HyperHDR has not captured yet; it selects the main OLED itself once it starts.'
 fi
 log 'Keys: Super+Alt+A toggles spatial/average mapping, Super+Ctrl+Alt+A cycles profiles. See ambilight/README.md.'
