@@ -54,6 +54,34 @@ class MenuEditsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(self.menu.read_text()), {"style.custom": {}})
 
+    def test_remove_keeps_comments_between_entry_and_its_comma(self):
+        # Shibumi writes its routing marker after the previous entry and puts
+        # the separating comma on its own line; removing that entry must not
+        # take the marker with it (it did on 2026-12-08).
+        self.menu.write_text(
+            '{\n'
+            '  "style.lock-explorer": {"label": "Lock"},\n'
+            '  "style.hyprland": {"label": "Hyprland"},\n'
+            '  "style.hyprland.omaland": {"label": "Editor"},\n'
+            '  "style.hyprland.edit": {"label": "Edit"}\n'
+            '  // shibumi-picker-routing-start\n'
+            '  ,\n'
+            '  "style.theme": {"label": "Theme"}\n'
+            '  // shibumi-picker-routing-end\n'
+            '}\n')
+        result = self.run_edit("remove-menu", "style.hyprland.omaland", "style.hyprland.edit",
+                               "--empty-parent", "style.hyprland")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = self.menu.read_text()
+        self.assertIn('// shibumi-picker-routing-start', text)
+        self.assertIn('// shibumi-picker-routing-end', text)
+        self.assertLess(text.index('routing-start'), text.index('"style.theme"'))
+        self.assertLess(text.index('"style.lock-explorer"'), text.index('routing-start'))
+        self.assertEqual(self.run_edit("check-menu", '{}').returncode, 0)
+        self.assertEqual(sorted(k for k in json.loads(
+            '\n'.join(l for l in text.splitlines() if not l.strip().startswith('//')))),
+            ["style.lock-explorer", "style.theme"])
+
     def test_invalid_input_never_overwrites_original(self):
         original = '{"custom": {broken}\n}'
         self.menu.write_text(original)

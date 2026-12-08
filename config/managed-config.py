@@ -84,7 +84,9 @@ def remove_key(text, key):
         return text
     start, _, end, following_comma, previous_comma = entries[key]
     if following_comma is not None:
-        return text[:start] + text[following_comma + 1:]
+        # Keep anything between the value and its comma: another tool's
+        # comment markers can sit there (Shibumi's picker routing does).
+        return text[:start] + text[end:following_comma] + text[following_comma + 1:]
     text = text[:start] + text[end:]
     if previous_comma is not None:
         text = text[:previous_comma] + text[previous_comma + 1:]
