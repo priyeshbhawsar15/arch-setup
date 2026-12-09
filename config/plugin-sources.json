@@ -1,6 +1,6 @@
 {
   "install-owe-span.sh": {"source": "https://github.com/priyeshbhawsar15/owe.git", "pin": "99e0bd9a29787fcf36e6ef07fc9b6113d87efb60"},
-  "install-wallpaper-controller.sh": {"source": "https://github.com/priyeshbhawsar15/omawallpaper-manager.git", "aliases": ["git@github.com:priyeshbhawsar15/omawallpaper-manager.git"], "pin": "d32b35b8b4f247b6f73441b030d217c1eff5ae3f"},
+  "install-wallpaper-controller.sh": {"source": "https://github.com/priyeshbhawsar15/omawallpaper-manager.git", "aliases": ["git@github.com:priyeshbhawsar15/omawallpaper-manager.git"], "pin": "73f9f92e6c58501df67bbe743901ddb56adad4b5"},
   "install-shibumi-shell.sh": {"source": "https://github.com/priyeshbhawsar15/Shibumi-Shell.git", "pin": "c8c5252b14cb42580ee4c5a47f142cb00434fd67"},
   "install-indicators.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-indicators.git", "pin": "f159ed5d870c7b402a4885ad1c72236620819e0f"},
   "install-per-monitor-workspaces.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-per-monitor-workspaces.git", "pin": "cfaea278b09f326088cc929a83429d89929ea9c8"},

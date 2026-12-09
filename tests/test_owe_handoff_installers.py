@@ -12,8 +12,8 @@ SOURCES = json.loads((ROOT / 'config/plugin-sources.json').read_text())
 
 
 class WallpaperController(unittest.TestCase):
-    def test_pinned_to_owe_handoff(self):
-        self.assertEqual(SOURCES['install-wallpaper-controller.sh']['pin'], 'd32b35b8b4f247b6f73441b030d217c1eff5ae3f')
+    def test_pinned_to_wallpaper_first_apply(self):
+        self.assertEqual(SOURCES['install-wallpaper-controller.sh']['pin'], '73f9f92e6c58501df67bbe743901ddb56adad4b5')
 
     def test_no_wallpaper_engine_renderer(self):
         for name in ('install-wallpaper-controller.sh', 'hypr/scripts/monitor-mode-toggle.sh'):
