@@ -108,6 +108,16 @@ Lutris database still says installed. Reinstalling HS2 requires deliberately cle
 removal policy. These visual changes do not revert the remaining games' launch integration.
 `--no-artwork-downloads` applies the policy without fetching new artwork for other games.
 
+`lutrisOnlySlugs` in the same file lists installed games that stay only in Lutris: currently
+Sims 4 (`ts4_x64exe`) and KS. The export removes their Steam shortcuts (and any owned artwork
+or managed Steam launcher), creates no Lutris launcher for them, removes the managed
+`lutris-<slug>.desktop` entries and hides any other menu entry that launches them through
+Lutris, so they leave the Omarchy app list. Lutris itself is not touched: the games stay
+installed and in its `.hidden` category, which the user sets in Lutris. `--launchers-only`
+applies the app-list part while Steam stays open; the Steam shortcuts go on the next full
+`--apply` (Steam and Lutris closed). Remove a slug from the list to bring the game back to Steam
+and the app list on the next export.
+
 An unavailable source executable is otherwise reported but its library entry is retained. Correct the
 source configuration or reconnect the game drive; the exporter will not guess a different
 executable, remove saves or download games. Games without available artwork remain usable
@@ -163,3 +173,11 @@ Fixtures cover stable IDs, metadata preservation, missing-entry idempotence, dup
 refusal, scoped compatibility changes, correct launch URIs, hidden desktop entries, private
 backups, unchanged source YAML and isolation of another Steam account. Actual game launch,
 controller, overlay, HDR and performance remain hardware acceptance tests.
+
+### Lutris-only games (2026-12-09)
+
+KS and Sims 4 were moved to `lutrisOnlySlugs`. `--launchers-only` removed the two managed
+launchers (`lutris-ks.desktop`, `lutris-ts4_x64exe.desktop`, backed up) while Steam stayed open,
+and a second run reported no changes. Lutris still lists both as installed in `.hidden`. The
+export preview drops both Steam shortcuts (11 non-Steam entries remain); that part applies on
+the next `--apply` with Steam and Lutris closed.
