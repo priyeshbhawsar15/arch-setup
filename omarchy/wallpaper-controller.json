@@ -5,10 +5,5 @@
   "intervalMinutes": 30,
   "cycle": [],
   "static": [],
-  "active": "",
-  "spanGroups": [],
-  "renderer": {
-    "fps": 30,
-    "compatibility": true
-  }
+  "active": ""
 }

@@ -21,7 +21,6 @@ else
     notify-send -u low "$rules"
     exit 1
   }
-  pkill -f 'linux-wallpaperengine' 2>/dev/null || true
   printf '%s\n' "$rules" >"$toggle_file"
   notify-send -u low "󰍹    Single monitor mode enabled"
   hyprctl eval "$rules"

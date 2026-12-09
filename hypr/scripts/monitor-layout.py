@@ -270,7 +270,6 @@ def install(config, config_path, repo, hypr_only=False):
     home = Path.home()
     backup = None
     changed = False
-    wallpaper_changed = False
 
     def save(path, content, executable=False):
         nonlocal changed, backup
@@ -325,15 +324,8 @@ def install(config, config_path, repo, hypr_only=False):
             if data.get('targetScreen') != selected[role]['name']:
                 data['targetScreen'] = selected[role]['name']
                 save(path, (json.dumps(data, indent=2) + '\n').encode())
+        # The desktop span lives in OWE's config (install-owe-span.sh).
         span = names(config['wallpaperSpan'])
-        path = home / '.config/omarchy/wallpaper-controller.json'
-        if span is not None and path.exists():
-            data = json.loads(path.read_text())
-            groups = [span] if span else []
-            if data.get('spanGroups') != groups:
-                data['spanGroups'] = groups
-                save(path, (json.dumps(data, indent=2) + '\n').encode())
-                wallpaper_changed = True
         path = home / '.config/omarchy/shell.json'
         main = names([config['lockMain']])
         sides = names(config['lockSides'])
@@ -353,7 +345,7 @@ def install(config, config_path, repo, hypr_only=False):
                 save(path, (json.dumps(data, indent=2) + '\n').encode())
     if backup is not None:
         print('Backups: ' + str(backup), file=sys.stderr)
-    return dict(changed=changed, wallpaperChanged=wallpaper_changed)
+    return dict(changed=changed)
 
 
 def main():

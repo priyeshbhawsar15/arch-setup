@@ -200,7 +200,7 @@ class MonitorPolicyTest(unittest.TestCase):
                 first = layout.install(self.config, REPO / 'monitor-layout.json', REPO)
                 second = layout.install(self.config, REPO / 'monitor-layout.json', REPO)
             self.assertTrue(first['changed'])
-            self.assertTrue(first['wallpaperChanged'])
+            self.assertNotIn('wallpaperChanged', first, 'OWE owns the wallpaper span now')
             self.assertFalse(second['changed'])
             self.assertEqual(json.loads((omarchy / 'system-metrics.json').read_text())['targetScreen'], 'DP-8')
             tasks = json.loads((omarchy / 'obsidian-tasks.json').read_text())
@@ -208,7 +208,7 @@ class MonitorPolicyTest(unittest.TestCase):
             wallpaper = json.loads((omarchy / 'wallpaper-controller.json').read_text())
             self.assertFalse(wallpaper['wallpaperEnabled'])
             self.assertEqual(wallpaper['active'], 'video')
-            self.assertEqual(wallpaper['spanGroups'], [['DP-9', 'DP-8']])
+            self.assertEqual(wallpaper['spanGroups'], [['old']], 'Wallpaper Controller config is left alone')
             plugins = json.loads((omarchy / 'shell.json').read_text())['plugins']
             self.assertEqual(plugins[0], shell['plugins'][0])
             self.assertEqual(plugins[2]['phasedPower']['sideTint'], 42)
