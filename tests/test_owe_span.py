@@ -76,6 +76,12 @@ class Registration(unittest.TestCase):
         self.assertLess(names.index('install-owe-span.sh'), names.index('install-wallpaper-controller.sh'))
         self.assertIn('install-owe-span.sh', json.loads((ROOT / 'config/features.json').read_text()))
 
+    def test_pinned_to_shell_resuspend_fix(self):
+        # 99e0bd9 suspends a restarted shell's background again, so a spanned
+        # still is not covered by the shell's per-monitor crop.
+        self.assertEqual(pkgbuild_value('_commit'), '99e0bd9a29787fcf36e6ef07fc9b6113d87efb60')
+        self.assertTrue(pkgbuild_value('pkgver').endswith('.g' + pkgbuild_value('_commit')[:7]))
+
     def test_pkgbuild_pin_matches_sources(self):
         source = json.loads((ROOT / 'config/plugin-sources.json').read_text())['install-owe-span.sh']
         self.assertEqual(pkgbuild_value('_commit'), source['pin'])

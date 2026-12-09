@@ -37,7 +37,7 @@ System Metrics, Weather, Immich Photo Frame, Obsidian Tasks, and OmniRoute Quota
 - **Type:** Customized community component: Omarchy's wallpaper engine (OWE), a system package rather than a shell plugin, maintained in a fork.
 - **Original upstream URL:** `https://github.com/omacom/owe`
 - **Installation source:** `https://github.com/priyeshbhawsar15/owe.git`, branch `priyesh/integration`
-- **Pinned commit:** `b3df1e5d86969b929830ac8c11ae009da74c75a2` (upstream `bb7cf42` + `feature/span-groups` + `feature/audio-option`)
+- **Pinned commit:** `99e0bd9a29787fcf36e6ef07fc9b6113d87efb60` (upstream `bb7cf42` + `feature/span-groups` + `feature/audio-option`). `f5350fb` on `feature/span-groups` suspends a restarted shell's background again: desk acceptance showed a shell restart (the Lock Explorer installer restarts it) leaving the shell's per-monitor crop of a still above the spanned picture.
 - **Modifications:** Two branches kept separate so each can be offered upstream on its own. `feature/span-groups` adds `[span] groups` to `~/.config/owe/config.toml`: each group's monitors show one picture cropped to cover the group's bounding box in Hyprland's layout. The daemon sends each monitor its slice; the renderer decodes a video once into a canvas for the group and each monitor samples its part; stills are drawn by the renderer (not the shell) while a group is active. `feature/audio-option` adds `[render] audio = false`, which keeps wallpapers silent (`aid=no`) and lets files with sound loop seamlessly. Package-only additions in this repository: `packaging/owe-span/` (PKGBUILD plus the stock package's restart hook, retargeted at `owe-span`).
 
 ### Behavior
