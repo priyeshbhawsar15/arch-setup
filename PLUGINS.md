@@ -32,6 +32,30 @@ Shibumi's existing `hancore.shibumi.bluetooth` widget is enabled through its sup
 
 System Metrics, Weather, Immich Photo Frame, Obsidian Tasks, and OmniRoute Quota now own their window instances through Quickshell `Variants`, keyed by the selected screen object. The published pins below include this source fix. The recorded display-sleep cycle removed and re-added DP-4/DP-6; Hyprland sends layer-shell `closed` on output removal, so the previous singleton windows remained closed even after their screen bindings changed. Screen-owned instances destroy the closed window and create a new one on the appropriate live output. The configured target and existing second-screen/first-screen fallback are preserved; zero screens produces no window. Pin, auto-hide, and data stay in the service/state rather than being reset on hotplug. No polling or forced shell restart is used. DP-4 and DP-6 disable/restore tests passed with the same shell PID; physical sleep/wake remains an interactive follow-up. Each plugin repository includes `HOTPLUG-TEST.md` with lifecycle regression steps. Normal enable/disable controls below remain unchanged.
 
+## OWE span groups (`owe-span`)
+
+- **Type:** Customized community component: Omarchy's wallpaper engine (OWE), a system package rather than a shell plugin, maintained in a fork.
+- **Original upstream URL:** `https://github.com/omacom/owe`
+- **Installation source:** `https://github.com/priyeshbhawsar15/owe.git`, branch `priyesh/integration`
+- **Pinned commit:** `b3df1e5d86969b929830ac8c11ae009da74c75a2` (upstream `bb7cf42` + `feature/span-groups` + `feature/audio-option`)
+- **Modifications:** Two branches kept separate so each can be offered upstream on its own. `feature/span-groups` adds `[span] groups` to `~/.config/owe/config.toml`: each group's monitors show one picture cropped to cover the group's bounding box in Hyprland's layout. The daemon sends each monitor its slice; the renderer decodes a video once into a canvas for the group and each monitor samples its part; stills are drawn by the renderer (not the shell) while a group is active. `feature/audio-option` adds `[render] audio = false`, which keeps wallpapers silent (`aid=no`) and lets files with sound loop seamlessly. Package-only additions in this repository: `packaging/owe-span/` (PKGBUILD plus the stock package's restart hook, retargeted at `owe-span`).
+
+### Behavior
+
+- The desk's two portrait side monitors (`wallpaperSpan` roles in `monitor-layout.json`) show one wallpaper between them; the main monitor shows its own whole wallpaper. Videos and stills both span.
+- Monitors are named in OWE's config by their full description, so the group survives connector changes. A group needs two of its monitors on; with one off, the other shows the whole picture.
+- Lock Screen Explorer shows OWE's lock feed for a video background, spanned the same way (see Lock Screen Explorer).
+- Wallpaper Controller picks wallpapers and hands them to OWE through `omarchy-theme-bg-set`.
+
+### Dependencies, conflicts, and lifecycle
+
+- `owe-span` `provides=owe` and `conflicts=owe`: it replaces Omarchy's stock `owe` package. Nothing depends on `owe` by name, and `pacman -Syu` does not reinstall stock `owe` over it. The stock `owe-lockfeed` QML module is unchanged and stays package-managed.
+- **Install or re-enable:** `./install-owe-span.sh` — builds the pinned fork with `makepkg` (running OWE's test suite), swaps it in with `pacman -U --ask 4`, restarts `owed`, and writes the managed keys (`[span] groups`, `[render] audio = false`, each after a `# Managed by arch-setups/install-owe-span.sh` marker) into `~/.config/owe/config.toml`, leaving other keys and comments alone. Reruns print `already installed` when the package version and managed keys are current.
+- **Disable:** `./install-owe-span.sh --disable` — removes only the managed keys, reinstalls stock `owe` (`pacman -S --ask 4 owe`) and restarts `owed`. Spanning stops; everything else keeps working.
+- **Remove:** `./install-owe-span.sh --remove` — as disable, after backing up `config.toml` under `~/.local/state/arch-setups/backups/owe-span-remove-<timestamp>/`.
+- **Update:** fetch upstream into the fork, rebase or merge the two feature branches, rebuild `priyesh/integration`, run `meson test`, push, then update `_commit`/`pkgver` in `packaging/owe-span/PKGBUILD`, `pin` in `install-owe-span.sh`, `config/plugin-sources.json` and this section together. Once upstream carries a feature, drop that branch from the integration.
+- The doctor checks that `owe-span` is installed at the PKGBUILD version and that the managed keys match the host profile.
+
 ## Wallpaper Controller
 
 - **Plugin ID:** `priyesh.wallpaper-controller`

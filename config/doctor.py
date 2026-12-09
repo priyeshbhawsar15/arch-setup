@@ -149,14 +149,16 @@ def inspect(preflight=False, dotfiles=None, profile_path=None):
                 checkout = Path.home() / '.config/omarchy/plugins' / REGISTRY[name]['plugin']
             elif REGISTRY[name].get('suite'):
                 checkout = Path.home() / '.local/share/shibumi-shell' / pin
+            elif REGISTRY[name].get('package'):
+                checkout = None  # Built by makepkg from a fresh clone; nothing kept locally.
             elif REGISTRY[name].get('checkout'):
                 checkout = Path(os.environ.get('XDG_DATA_HOME') or str(Path.home() / '.local/share')) / REGISTRY[name]['checkout']
             else:
                 checkout = Path(os.environ.get('T3_PLANNER_EXECUTOR_SOURCE_DIR', str(Path(os.environ.get('XDG_DATA_HOME') or str(Path.home() / '.local/share')) / 't3-planner-executor/source')))
-            rev_code, revision = command(['git', '--no-optional-locks', '-C', str(checkout), 'rev-parse', 'HEAD'])
-            origin_code, origin = command(['git', '-C', str(checkout), 'remote', 'get-url', 'origin'])
-            dirty_code, dirty = command(['git', '--no-optional-locks', '-C', str(checkout), 'status', '--porcelain', '--untracked-files=all'])
-            if not checkout.is_symlink() and rev_code == origin_code == dirty_code == 0 and revision.strip() == pin and origin.strip() in [source['source'], *source.get('aliases', [])] and not dirty.strip():
+            rev_code, revision = command(['git', '--no-optional-locks', '-C', str(checkout), 'rev-parse', 'HEAD']) if checkout else (1, '')
+            origin_code, origin = command(['git', '-C', str(checkout), 'remote', 'get-url', 'origin']) if checkout else (1, '')
+            dirty_code, dirty = command(['git', '--no-optional-locks', '-C', str(checkout), 'status', '--porcelain', '--untracked-files=all']) if checkout else (1, '')
+            if checkout and not checkout.is_symlink() and rev_code == origin_code == dirty_code == 0 and revision.strip() == pin and origin.strip() in [source['source'], *source.get('aliases', [])] and not dirty.strip():
                 add('source:' + name, 'ok', 'Exact clean source is already available locally; no network check needed.')
                 continue
             code, _ = command(['git', '-c', 'credential.interactive=false', 'ls-remote', '--exit-code', source['source'], 'HEAD'], timeout=20, env=environment)
@@ -211,6 +213,19 @@ def inspect(preflight=False, dotfiles=None, profile_path=None):
             except (OSError, ValueError, KeyError):
                 good = False
             add('suite:shibumi', 'ok' if good else 'error', 'Suite lifecycle status verified.' if good else 'Selected Shibumi suite is absent or fails its lifecycle check.')
+        if metadata.get('package'):
+            package = metadata['package']
+            fields = dict(re.findall(r'^(pkgver|pkgrel)=(\S+)$', (ROOT / 'packaging' / package / 'PKGBUILD').read_text(), re.M))
+            want = fields.get('pkgver', '') + '-' + fields.get('pkgrel', '')
+            code, output = command(['pacman', '-Q', package])
+            current = code == 0 and output.split()[1:2] == [want]
+            add('package:' + package, 'ok' if current else 'error',
+                'Pinned package build is installed.' if current else 'Install ' + package + ' ' + want + ' with ' + name + '; stock owe does not span.')
+            owe_config = Path(os.environ.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')) / 'owe/config.toml'
+            host_path = os.environ.get('ARCH_SETUPS_MONITOR_LAYOUT', str(ROOT / 'monitor-layout.json'))
+            code, _ = command([sys.executable, str(ROOT / 'owe/owe-config.py'), '--layout', host_path, '--config', str(owe_config), '--check'])
+            add('config:' + package, 'ok' if code == 0 else 'error',
+                'Managed OWE span and audio settings match the host profile.' if code == 0 else 'Rerun ' + name + ' to write the span groups for this host.')
         if metadata.get('config'):
             specification = metadata['config']
             path = Path.home() / specification['path']
