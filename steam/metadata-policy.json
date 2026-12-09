@@ -1,4 +1,5 @@
 {
   "excludedSlugs": ["ks", "ts4_x64exe", "hs2"],
-  "removedSlugs": ["hs2"]
+  "removedSlugs": ["hs2"],
+  "lutrisOnlySlugs": ["ks", "ts4_x64exe"]
 }

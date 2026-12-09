@@ -218,6 +218,33 @@ class ExportTests(unittest.TestCase):
             m.reconcile_game_launchers(again, apps, games)
             self.assertEqual(again.changes, 0)
 
+    def test_lutris_only_games_leave_the_app_list(self):
+        with tempfile.TemporaryDirectory() as td, patch.object(m, 'STATE', Path(td) / 'state'):
+            apps = Path(td) / 'applications'
+            apps.mkdir()
+            ks = dict(id=18, slug='ks', name='KS')
+            managed = apps / 'lutris-ks.desktop'
+            managed.write_text(m.lutris_launcher(ks, 'lutris'))
+            lutris_made = apps / 'net.lutris.ks-18.desktop'
+            lutris_made.write_text('[Desktop Entry]\nName=KS\nExec=env LUTRIS_SKIP_INIT=1 lutris lutris:rungameid/18\n')
+            other = apps / 'lutris-elden-ring.desktop'
+            other.write_text(m.lutris_launcher(dict(id=11, slug='elden-ring', name='ELDEN RING'), 'lutris'))
+            other_text = other.read_text()
+            writer = m.Writer()
+            m.retire_lutris_only_launchers(writer, apps, [ks])
+            self.assertFalse(managed.exists())
+            self.assertTrue((writer.backup / str(managed).lstrip('/')).exists())
+            self.assertIn('Hidden=true', lutris_made.read_text())
+            self.assertEqual(other.read_text(), other_text)
+            again = m.Writer()
+            m.retire_lutris_only_launchers(again, apps, [ks])
+            self.assertEqual(again.changes, 0)
+
+    def test_policy_keeps_ks_and_sims_lutris_only(self):
+        self.assertTrue(m.lutris_only(dict(slug='ks')))
+        self.assertTrue(m.lutris_only(dict(slug='ts4_x64exe')))
+        self.assertFalse(m.lutris_only(dict(slug='elden-ring')))
+
     def test_profile_launcher_is_kept_if_no_standard_aoe_entry_exists(self):
         with tempfile.TemporaryDirectory() as td, patch.object(m, 'STATE', Path(td) / 'state'):
             apps = Path(td) / 'apps'
@@ -261,16 +288,21 @@ class ExportTests(unittest.TestCase):
             db.execute('CREATE TABLE games (id INTEGER,name TEXT,slug TEXT,runner TEXT,configpath TEXT,installed INTEGER)')
             db.execute("INSERT INTO games VALUES(1,'Local','local','wine','local',1)")
             db.execute("INSERT INTO games VALUES(17,'HS2','hs2','wine','removed-config',1)")
+            db.execute("INSERT INTO games VALUES(18,'KS','ks','wine','ks-local',1)")
             db.commit()
             db.close()
             (base / 'shortcuts.vdf').write_bytes(m.vdf.binary_dumps({'shortcuts': {'0': {
                 'appid': m.signed(3509545727), 'AppName': 'Honey Select 2 DX',
-                'Exe': '"/usr/bin/lutris"', 'LaunchOptions': 'lutris:rungameid/17'}}}))
+                'Exe': '"/usr/bin/lutris"', 'LaunchOptions': 'lutris:rungameid/17'}, '1': {
+                'appid': m.signed(3966254929), 'AppName': 'KS',
+                'Exe': '"/usr/bin/lutris"', 'LaunchOptions': 'lutris:rungameid/18'}}}))
             (base / 'localconfig.vdf').write_text(self.STORE + '}\n')
             applications = home / '.local/share/applications'
             applications.mkdir(parents=True)
             removed_launcher = applications / 'steam-library-3509545727.desktop'
             removed_launcher.write_text('[Desktop Entry]\nX-ArchSetups-SteamLibrary=true\n')
+            lutris_only = applications / 'lutris-ks.desktop'
+            lutris_only.write_text(m.lutris_launcher(dict(id=18, slug='ks', name='KS'), 'lutris'))
             args = argparse.Namespace(if_enabled=False, apply=True, enable=True, artwork=False, account='100')
             with patch.object(m, 'HOME', home), patch.object(m, 'STATE', home / 'state'), \
                  patch.object(m, 'PREFERENCE', home / '.config/pref.json'), \
@@ -294,6 +326,9 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(len(entries), 1)
             self.assertIn('lutris:rungameid/1', next(iter(entries.values()))['LaunchOptions'])
             self.assertFalse(removed_launcher.exists())
+            # Lutris-only KS stays in the Lutris library but leaves Steam and the app list.
+            self.assertFalse(lutris_only.exists())
+            self.assertEqual(sqlite3.connect(dbpath).execute("SELECT installed FROM games WHERE slug='ks'").fetchone(), (1,))
             # The exported Lutris game gets one direct Lutris launcher and no Steam launcher.
             self.assertIn('Exec=lutris lutris:rungameid/1\n', (applications / 'lutris-local.desktop').read_text())
             self.assertFalse((applications / 'steam-library-3225172075.desktop').exists())

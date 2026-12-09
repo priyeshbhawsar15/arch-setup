@@ -20,7 +20,7 @@ APPLICATIONS = {
     'install-zen.sh': ['zen', 'zen-browser'], 'install-stow.sh': ['stow'],
     'install-thunderbird.sh': ['thunderbird'],
     'install-hermes-desktop.sh': ['hermes-desktop'], 'install-codex.sh': ['codex'],
-    'install-github-cli.sh': ['gh'], 'install-t3code.sh': ['t3code', 't3code-nightly'],
+    'install-github-cli.sh': ['gh'], 'install-t3code.sh': ['t3code', 't3code-nightly', str(Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share')) / 't3code/T3-Code.AppImage')],
     'install-steam.sh': ['steam'], 'install-lutris.sh': ['lutris'],
     'install-linuwux.sh': ['linuwux'], 'install-sunshine.sh': ['sunshine'],
     'install-tailscale.sh': ['tailscale'], 'install-keyd.sh': ['keyd'], 'install-zsh.sh': ['zsh'],

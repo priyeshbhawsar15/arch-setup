@@ -36,6 +36,11 @@ def excluded(game):
     return game['slug'] in POLICY['excludedSlugs']
 
 
+def lutris_only(game):
+    # Installed games kept only in Lutris (hidden there by the user): no Steam shortcut, no menu entry.
+    return game['slug'] in POLICY.get('lutrisOnlySlugs', [])
+
+
 def display_name(game):
     return game['name'] if excluded(game) else NAMES.get(game['slug'], game['name'])
 
@@ -310,6 +315,27 @@ def reconcile_game_launchers(writer, applications, games):
             writer.remove(target)
 
 
+def retire_lutris_only_launchers(writer, applications, games):
+    """Take Lutris-only games out of the Omarchy app list.
+
+    Managed launchers are removed; any other entry that launches the game through Lutris (for
+    example one Lutris created itself) is hidden. Lutris's own library and categories are untouched.
+    """
+    uris = {f"lutris:rungameid/{game['id']}" for game in games}
+    if not uris:
+        return
+    for target in sorted(applications.glob('*.desktop')):
+        if target.is_symlink() or not target.is_file():
+            continue
+        text = target.read_text(errors='replace')
+        if not uris & set(desktop_args(text)):
+            continue
+        if 'X-ArchSetups-LutrisLauncher=true' in text:
+            writer.remove(target)
+        else:
+            writer.write(target, hide_desktop(text).encode())
+
+
 def reconcile_launcher_policy(writer, applications):
     show = LAUNCHER_POLICY['showLutris']
     for name in ('net.lutris.Lutris.desktop', 'net.lutris.Lutris1.desktop'):
@@ -500,7 +526,9 @@ def migrate(args):
         writer = Writer()
         reconcile_launcher_policy(writer, applications)
         removed = set(POLICY['removedSlugs'])
-        reconcile_game_launchers(writer, applications, [g for g in load_library(removed) if g['slug'] not in removed])
+        library = [g for g in load_library(removed) if g['slug'] not in removed]
+        reconcile_game_launchers(writer, applications, [g for g in library if not lutris_only(g)])
+        retire_lutris_only_launchers(writer, applications, [g for g in library if lutris_only(g)])
         if shutil.which('update-desktop-database'):
             subprocess.run(['update-desktop-database', str(applications)], check=True)
         print(f'Launcher policy: {writer.changes} changes. Backups: {writer.backup or "none (already current)"}')
@@ -517,14 +545,18 @@ def migrate(args):
     exported = []
     native = []
     removed = []
+    kept_in_lutris = []
     for game in games:
-        if game['slug'] in POLICY['removedSlugs']:
+        if game['slug'] in POLICY['removedSlugs'] or lutris_only(game):
             key = match_shortcut(game, shortcuts)
             if key is not None:
                 aid = int(field(shortcuts[key], 'appid')) & 0xffffffff
                 removed.append((game, aid))
                 del shortcuts[key]
-                print('Remove uninstalled entry: ' + game['name'])
+                print(('Remove Lutris-only game from Steam: ' if lutris_only(game)
+                       else 'Remove uninstalled entry: ') + game['name'])
+            if lutris_only(game):
+                kept_in_lutris.append(game)
             continue
         cfgpath = Path(settings.GAME_CONFIG_DIR) / (game['configpath'] + '.yml')
         config = yaml.safe_load(cfgpath.read_text()) or {}
@@ -547,7 +579,8 @@ def migrate(args):
         exported.append((game, aid, icon))
         print(f"{display_name(game)}: Steam shortcut {aid}, Lutris ID {game['id']}" +
               ('' if exe.exists() else ' [source executable unavailable]'))
-    print(f'Account {account}: {len(exported)} non-Steam entries, {len(native)} native Steam entries')
+    print(f'Account {account}: {len(exported)} non-Steam entries, {len(native)} native Steam entries, '
+          f'{len(kept_in_lutris)} Lutris-only')
     if not args.apply:
         print('Preview only; close Steam and Lutris, then use --apply --enable to persist this preference.')
         return
@@ -618,6 +651,7 @@ def migrate(args):
         # Desktop entries must be readable to the session launcher.
         target.chmod(0o644)
     reconcile_game_launchers(writer, applications, [game for game, _, _ in exported])
+    retire_lutris_only_launchers(writer, applications, kept_in_lutris)
     reconcile_launcher_policy(writer, applications)
     # Existing Omarchy wheel entries incorrectly used 32-bit non-Steam IDs.
     wheel = HOME / '.config/omarchy/extensions/gamepad-wheel.json'
