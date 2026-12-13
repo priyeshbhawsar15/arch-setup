@@ -37,6 +37,7 @@
   "install-immich-photo-frame.sh": {"session": true, "plugin": "priyesh.immich-photo-frame", "config": {"path": ".config/omarchy/immich-photo-frame.json", "required": ["serverUrl", "apiKey"], "secret": true}},
   "install-obsidian-tasks-widget.sh": {"session": true, "plugin": "priyesh.obsidian-tasks", "config": {"path": ".config/omarchy/obsidian-tasks.json", "required": ["vaultPath"]}},
   "install-home-assistant.sh": {"session": true, "plugin": "priyesh.home-assistant", "pending": "Provide a private HA token and verify your entity mappings and server connectivity."},
+  "install-ha-screen-control.sh": {"requires": ["install-lock-explorer.sh"], "pending": "Let Home Assistant SSH into this PC as the desktop user and test lock, off and sides on the real displays."},
   "install-monitor-layout.sh": {"requires": ["install-hyprland.sh"], "session": true},
   "install-dotfiles.sh": {"requires": ["install-stow.sh", "install-zsh.sh"]}
 }

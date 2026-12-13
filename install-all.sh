@@ -46,6 +46,7 @@ installers=(
   install-immich-photo-frame.sh
   install-obsidian-tasks-widget.sh
   install-home-assistant.sh
+  install-ha-screen-control.sh
   install-monitor-layout.sh
   install-dotfiles.sh
 )
