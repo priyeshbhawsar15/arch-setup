@@ -65,5 +65,38 @@ class LockExplorer(unittest.TestCase):
         self.assertIn('.phasedPower.disableMonitors == [$policy.lockDisable[]? | $roles[.]]', check)
 
 
+    def run_stale_journal_cleanup(self, state_home, journal):
+        body = self.TEXT.split('clear_stale_hardware_wake() {', 1)[1].split('\n}\n', 1)[0]
+        script = ('source "$1/lib.sh"\npower_state_dir="$2/omarchy/lock-explorer-power"\n'
+                  'clear_stale_hardware_wake() {' + body + '\n}\nclear_stale_hardware_wake\n')
+        directory = Path(state_home) / 'omarchy/lock-explorer-power'
+        directory.mkdir(parents=True)
+        if journal is not None:
+            (directory / 'power.json').write_text(journal)
+        env = dict(os.environ, XDG_STATE_HOME=state_home)
+        subprocess.run(['bash', '-c', script, 'bash', str(ROOT), state_home], env=env, check=True,
+                       capture_output=True)
+        return directory, Path(state_home) / 'arch-setups/backups'
+
+    def test_stale_hardware_wake_journal_is_backed_up_and_removed(self):
+        # DDC power-off is managed off, so a journal is left over from an older
+        # configuration; every wake retried DDC on the Lenovos and failed.
+        with tempfile.TemporaryDirectory() as tmp:
+            directory, backups = self.run_stale_journal_cleanup(tmp, '{"DP-5": "19", "DP-4": "18"}')
+            self.assertFalse((directory / 'power.json').exists())
+            saved = list(backups.rglob('power.json'))
+            self.assertEqual(len(saved), 1)
+            self.assertEqual(json.loads(saved[0].read_text()), {'DP-5': '19', 'DP-4': '18'})
+
+    def test_no_journal_means_no_backup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, backups = self.run_stale_journal_cleanup(tmp, None)
+            self.assertFalse(backups.exists())
+
+    def test_stale_journal_is_cleared_before_the_already_installed_check(self):
+        main = self.TEXT.split('\nrequire_unlocked\ncheckout_changed=false', 1)[1]
+        self.assertLess(main.index('\nclear_stale_hardware_wake\n'), main.index('already installed'))
+
+
 if __name__ == '__main__':
     unittest.main()

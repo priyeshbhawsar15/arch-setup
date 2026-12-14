@@ -15,6 +15,7 @@ plugin_commit="5adf1b2466ab81ec7226bcce28f3800ec41eee29"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 shell_config="$HOME/.config/omarchy/shell.json"
 menu_file="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
+power_state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/lock-explorer-power"
 
 require_omarchy
 
@@ -209,6 +210,19 @@ PY
   managed_config_is_current || fail "invalid monitor timeout/tint settings; use seconds 1–3600 and tint 0–100% in Lock Screen Explorer"
 }
 
+# This setup never powers a display off over DDC (ddcPowerOffMonitors is
+# managed as []), so a hardware-wake journal is left over from an older
+# configuration. The plugin retries it on every wake, and the Lenovos reject
+# DDC, so each wake waited on ddcutil and logged a failure. Called while the
+# session is unlocked and every display is on: back the journal up, drop it.
+clear_stale_hardware_wake() {
+  [[ -e "$power_state_dir/power.json" ]] || return 0
+  local backup
+  backup="$(backup_feature_paths lock-explorer-power-journal "$power_state_dir/power.json")"
+  rm -f -- "$power_state_dir/power.json"
+  log "Removed a stale Lock Screen Explorer hardware-wake journal. Backup: $backup"
+}
+
 require_unlocked() {
   local status
   status="$(omarchy-shell lock status)" || fail "cannot verify lock state"
@@ -288,6 +302,7 @@ else
   checkout_pinned_plugin
   checkout_changed=true
 fi
+clear_stale_hardware_wake
 
 if plugin_is_enabled && [[ "$checkout_changed" == false ]] && managed_config_is_current; then
   log "Lock Screen Explorer is already installed."
