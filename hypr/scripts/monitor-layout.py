@@ -19,7 +19,7 @@ def load_config(path):
     if not isinstance(config, dict):
         raise ValueError('monitor policy must be an object')
     roles = config['monitors']
-    allowed = {'monitors', 'toolkitScale', 'windowSpan', 'singleMonitorKeep', 'singleMonitorDisable', 'wallpaperSpan', 'lockMain', 'lockSides', 'widgetTargets', 'sunshineStream'}
+    allowed = {'monitors', 'toolkitScale', 'windowSpan', 'singleMonitorKeep', 'singleMonitorDisable', 'wallpaperSpan', 'lockMain', 'lockSides', 'lockKeepLink', 'widgetTargets', 'sunshineStream'}
     if set(config) - allowed or not isinstance(roles, dict) or not roles:
         raise ValueError('monitor policy must have roles and no unknown fields')
     identities = []
@@ -46,7 +46,9 @@ def load_config(path):
         identities.append((selectors[0], entry[selectors[0]]))
     if len(set(identities)) != len(identities):
         raise ValueError('monitor identities must be unique; include serials for identical models')
-    for key in ('windowSpan', 'singleMonitorDisable', 'wallpaperSpan', 'lockSides'):
+    for key in ('windowSpan', 'singleMonitorDisable', 'wallpaperSpan', 'lockSides', 'lockKeepLink'):
+        if key == 'lockKeepLink' and key not in config:
+            continue
         if not isinstance(config[key], list) or len(set(config[key])) != len(config[key]):
             raise ValueError(f'{key} must contain distinct monitor roles')
         for role in config[key]:
@@ -270,7 +272,6 @@ def install(config, config_path, repo, hypr_only=False):
     home = Path.home()
     backup = None
     changed = False
-    wallpaper_changed = False
 
     def save(path, content, executable=False):
         nonlocal changed, backup
@@ -325,18 +326,14 @@ def install(config, config_path, repo, hypr_only=False):
             if data.get('targetScreen') != selected[role]['name']:
                 data['targetScreen'] = selected[role]['name']
                 save(path, (json.dumps(data, indent=2) + '\n').encode())
+        # The desktop span lives in OWE's config (install-owe-span.sh).
         span = names(config['wallpaperSpan'])
-        path = home / '.config/omarchy/wallpaper-controller.json'
-        if span is not None and path.exists():
-            data = json.loads(path.read_text())
-            groups = [span] if span else []
-            if data.get('spanGroups') != groups:
-                data['spanGroups'] = groups
-                save(path, (json.dumps(data, indent=2) + '\n').encode())
-                wallpaper_changed = True
         path = home / '.config/omarchy/shell.json'
         main = names([config['lockMain']])
         sides = names(config['lockSides'])
+        # Displays that drop their link after DPMS off stay powered under the
+        # lock's black overlay instead (Lock Explorer keepLinkMonitors).
+        keep_link = names(config.get('lockKeepLink', []))
         if path.exists():
             data = json.loads(path.read_text())
             original = json.dumps(data)
@@ -344,16 +341,16 @@ def install(config, config_path, repo, hypr_only=False):
                 if plugin.get('id') == 'hancore.shibumi.state':
                     presentation = plugin.setdefault('shibumi', {}).setdefault('presentation', {})
                     presentation['mainMonitorDescription'] = ''
-                if plugin.get('id') == 'io.github.sirjul1337.lock-explorer' and main and sides is not None and span is not None:
+                if plugin.get('id') == 'io.github.sirjul1337.lock-explorer' and main and sides is not None and span is not None and keep_link is not None:
                     power = plugin.get('phasedPower')
                     if power:
-                        power.update(main=main[0], sides=sides, ddcPowerOffMonitors=[])
+                        power.update(main=main[0], sides=sides, ddcPowerOffMonitors=[], keepLinkMonitors=keep_link)
                     plugin['wallpaperSpanGroups'] = [span] if span else []
             if json.dumps(data) != original:
                 save(path, (json.dumps(data, indent=2) + '\n').encode())
     if backup is not None:
         print('Backups: ' + str(backup), file=sys.stderr)
-    return dict(changed=changed, wallpaperChanged=wallpaper_changed)
+    return dict(changed=changed)
 
 
 def main():

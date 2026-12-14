@@ -12,7 +12,7 @@ feature_lifecycle "$0" "$@"
 plugin_id="priyesh.wallpaper-controller"
 plugin_url="https://github.com/priyeshbhawsar15/omawallpaper-manager.git"
 plugin_ssh_url="git@github.com:priyeshbhawsar15/omawallpaper-manager.git"
-plugin_commit="418884ce00419798dfbb0cb5eff27eefa6c4bf4d"
+plugin_commit="73f9f92e6c58501df67bbe743901ddb56adad4b5"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 config_seed="$SCRIPT_DIR/omarchy/wallpaper-controller.json"
 config_file="$HOME/.config/omarchy/wallpaper-controller.json"
@@ -191,10 +191,10 @@ case "${1:-}" in
     ;;
 esac
 
-install_dependency linux-wallpaperengine linux-wallpaperengine-git aur
 install_dependency aether aether aur
 install_dependency magick imagemagick repo
 install_dependency zenity zenity repo
+install_dependency ffmpeg ffmpeg repo
 
 if plugin_checkout_is_current && plugin_is_enabled && [[ -f "$config_file" ]]; then
   log "Wallpaper Controller is already installed."

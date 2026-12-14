@@ -11,7 +11,7 @@ feature_lifecycle "$0" "$@"
 plugin_id="io.github.sirjul1337.lock-explorer"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-lock-explorer.git"
 plugin_revision="v2.1.0 with monitor spanning and power controls"
-plugin_commit="47a9a8a26ebc41c0215dba5a2553b5ffccd0fdf0"
+plugin_commit="a79041395c0c2014a4bbbb4ae28106c600de75d1"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 shell_config="$HOME/.config/omarchy/shell.json"
 menu_file="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
@@ -152,11 +152,13 @@ managed_config_is_current() {
       and .phasedPower.main == $roles[$policy.lockMain]
       and .phasedPower.sides == [$policy.lockSides[] | $roles[.]]
       and .phasedPower.ddcPowerOffMonitors == []
+      and .phasedPower.keepLinkMonitors == [$policy.lockKeepLink[]? | $roles[.]]
       and (.phasedPower.mainTimeoutMs | integer_between(1000; 3600000))
       and (.phasedPower.sideTimeoutMs | integer_between(1000; 3600000))
       and (.phasedPower.mainTint | integer_between(0; 100))
       and (.phasedPower.sideTint | integer_between(0; 100))
-      and .wallpaperSpanGroups == (if ($policy.wallpaperSpan | length) > 0 then [[$policy.wallpaperSpan[] | $roles[.]]] else [] end))' "$shell_config" >/dev/null
+      and .wallpaperSpanGroups == (if ($policy.wallpaperSpan | length) > 0 then [[$policy.wallpaperSpan[] | $roles[.]]] else [] end)
+      and (has("video") | not))' "$shell_config" >/dev/null
 }
 
 configure_plugin() {
@@ -180,6 +182,9 @@ policy = json.loads(os.environ['MONITOR_POLICY'])
 power['main'] = roles[policy['lockMain']]
 power['sides'] = [roles[r] for r in policy['lockSides']]
 power['ddcPowerOffMonitors'] = []  # These displays power off through DPMS; DDC is unreliable.
+# The Lenovos drop their link a few seconds after DPMS off and come back lit,
+# so powering them off loops all lock long; they stay on under the black overlay.
+power['keepLinkMonitors'] = [roles[r] for r in policy.get('lockKeepLink', [])]
 power.setdefault('mainTimeoutMs', power.get('offMs', 60000))
 power.setdefault('sideTimeoutMs', power.get('dimMs', 300000))
 power.setdefault('mainTint', 100)
@@ -187,6 +192,9 @@ power.setdefault('sideTint', 90)
 for key in ('offMs', 'dimMs', 'overlayOpacity'):
     power.pop(key, None)
 entry['wallpaperSpanGroups'] = [[roles[r] for r in policy['wallpaperSpan']]] if policy['wallpaperSpan'] else []
+# The lock follows the desktop background through OWE's lock feed; a lock
+# video set by the old Wallpaper Controller rotation would replace it.
+entry.pop('video', None)
 for key, low, high in [('mainTimeoutMs', 1000, 3600000), ('sideTimeoutMs', 1000, 3600000), ('mainTint', 0, 100), ('sideTint', 0, 100)]:
     if type(power[key]) is not int or not low <= power[key] <= high:
         raise ValueError('Invalid lock timeout/tint setting; preserving original configuration')
@@ -256,6 +264,8 @@ ensure_command git git
 ensure_command jq jq
 ensure_command python3 python
 ensure_command ddcutil ddcutil
+# The lock shows OWE's lock feed for a video background through this QML module.
+pacman -Q owe-lockfeed >/dev/null 2>&1 || omarchy pkg add owe-lockfeed
 
 monitor_roles="$(python3 "$SCRIPT_DIR/hypr/scripts/monitor-layout.py" --config "${ARCH_SETUPS_MONITOR_LAYOUT:-$SCRIPT_DIR/monitor-layout.json}" resolve)" \
   || fail "cannot resolve configured monitor identities"

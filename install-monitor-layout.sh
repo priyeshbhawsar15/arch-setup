@@ -15,12 +15,4 @@ if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   errors="$(hyprctl configerrors)"
   [[ -z "$errors" ]] || { printf '%s\n' "$errors" >&2; exit 1; }
 fi
-if [[ "$result" == *'"wallpaperChanged": true'* ]] && command -v wallpaper-controller >/dev/null; then
-  active="$(python3 -c 'import json,pathlib; c=json.loads((pathlib.Path.home()/".config/omarchy/wallpaper-controller.json").read_text()); print(c.get("active", "") if c.get("wallpaperEnabled", True) else "")')"
-  if [[ -n "$active" ]]; then
-    wallpaper-controller apply "$active"
-  else
-    wallpaper-controller restore
-  fi
-fi
 log 'Configured monitor roles from monitor-layout.json.'

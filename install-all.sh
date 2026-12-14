@@ -29,6 +29,7 @@ installers=(
   install-zsh.sh
   install-hyprland.sh
   install-sddm-autologin.sh
+  install-owe-span.sh
   install-wallpaper-controller.sh
   install-gaming-mode.sh
   install-hyperhdr.sh

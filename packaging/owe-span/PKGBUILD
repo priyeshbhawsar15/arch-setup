@@ -1,0 +1,44 @@
+# Omarchy's wallpaper engine (OWE) from the personal fork, with span groups
+# and the [render] audio option. Built and installed by install-owe-span.sh;
+# it replaces the stock owe package. See PLUGINS.md.
+pkgname=owe-span
+_commit=51b1f535bf6414d667c19475a6055111c33454fb
+pkgver=0.2.21.r17.g51b1f53
+pkgrel=1
+pkgdesc="Omarchy wallpaper engine with span groups (personal fork of omacom/owe)"
+arch=(x86_64)
+url="https://github.com/priyeshbhawsar15/owe"
+license=(MIT)
+depends=(mpv ffmpeg wayland libglvnd libepoxy systemd-libs socat)
+makedepends=(git meson ninja)
+optdepends=('intel-media-driver: VAAPI hardware decode on Intel GPUs')
+provides=("owe=0.2.21")
+conflicts=(owe)
+backup=()
+source=("owe::git+https://github.com/priyeshbhawsar15/owe.git#commit=${_commit}"
+        90-owe-restart.hook
+        package-restart)
+sha256sums=('SKIP'
+            '7aef31cb3b69163cdc8342174933bf2cd60a2c0ed041882693cc24241701f302'
+            'ef1fc780425343623c4a4ddd36cc58cd89ba8a71c528641f4b421db834a349cd')
+
+build() {
+  arch-meson owe build
+  meson compile -C build
+}
+
+check() {
+  # The renderer tests draw offscreen with Mesa's software rasterizer.
+  meson test -C build --print-errorlogs
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  install -Dm755 owe/hooks/owe-idle "$pkgdir/usr/bin/owe-idle"
+  install -Dm755 owe/hooks/theme-set.d/10-owe-sync "$pkgdir/usr/share/owe/10-owe-sync"
+  install -Dm644 owe/config/config.toml "$pkgdir/usr/share/doc/owe/config.toml.example"
+  sed 's|%h/.local/bin/owed|/usr/bin/owed|' owe/systemd/owed.service \
+    | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/owed.service"
+  install -Dm644 90-owe-restart.hook "$pkgdir/usr/share/libalpm/hooks/90-owe-restart.hook"
+  install -Dm755 package-restart "$pkgdir/usr/lib/owe/package-restart"
+}
