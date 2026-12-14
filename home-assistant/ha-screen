@@ -33,21 +33,33 @@ fail() {
   exit 1
 }
 
+is_utf8() { [[ $1 =~ [Uu][Tt][Ff]-?8 ]]; }
+
 # SSH sessions lack the desktop's environment; UWSM exports it to the user
-# manager. Values already set (a desktop terminal) win.
+# manager. Values already set (a desktop terminal) win. Without a UTF-8
+# locale Qt prints a warning on stdout ahead of every omarchy-shell reply,
+# so a missing or non-UTF-8 locale is taken from the desktop too.
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+locale="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
 if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} || -z ${OMARCHY_PATH:-} || -z ${WAYLAND_DISPLAY:-} ]] \
-    || ! command -v omarchy-shell >/dev/null 2>&1; then
+    || ! is_utf8 "$locale" || ! command -v omarchy-shell >/dev/null 2>&1; then
   session_env="$(systemctl --user show-environment 2>/dev/null)" \
     || fail "no user session manager; is anyone logged in to the desktop?"
+  session_locale=""
   while IFS='=' read -r key value; do
     case "$key" in
       HYPRLAND_INSTANCE_SIGNATURE|OMARCHY_PATH|WAYLAND_DISPLAY)
         [[ -n ${!key:-} ]] || export "$key=$value" ;;
       PATH)
         command -v omarchy-shell >/dev/null 2>&1 || export PATH="$value" ;;
+      LC_ALL|LANG)
+        [[ -n $session_locale ]] || ! is_utf8 "$value" || session_locale="$value" ;;
     esac
   done <<<"$session_env"
+  if ! is_utf8 "$locale"; then
+    # LC_ALL overrides any non-UTF-8 LANG or LC_* the caller brought along.
+    export LC_ALL="${session_locale:-C.UTF-8}"
+  fi
 fi
 [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || fail "Hyprland is not running"
 command -v omarchy-shell >/dev/null 2>&1 || fail "omarchy-shell not found"
@@ -57,9 +69,18 @@ command -v jq >/dev/null 2>&1 || fail "jq not found"
 exec 9>"$XDG_RUNTIME_DIR/ha-screen.lock"
 flock -w 20 9 || fail "another ha-screen call is still running"
 
+# The reply (or omarchy-shell's error, on stderr) is the last line; anything
+# a library prints before it is noise.
+shell_call() {
+  local output status=0
+  output="$(omarchy-shell "$@" 2>&1)" || status=$?
+  printf '%s\n' "${output##*$'\n'}"
+  return "$status"
+}
+
 lock_requested() {
   local status
-  status="$(omarchy-shell lock status 2>/dev/null)" || return 2
+  status="$(shell_call lock status)" || return 2
   [[ "$(jq -r '.requested' <<<"$status" 2>/dev/null)" == true ]]
 }
 
@@ -79,7 +100,7 @@ fi
 
 # A fresh lock already runs the normal behaviour.
 if [[ $mode != lock || $was_locked == true ]]; then
-  result="$(omarchy-shell lock setPowerMode "$power_mode" 2>&1)" || result="${result:-failed}"
+  result="$(shell_call lock setPowerMode "$power_mode")" || result="${result:-failed}"
   case "$result" in
     ok) ;;
     "Function not found."*) fail "Lock Explorer is too old for power modes; run install-lock-explorer.sh" ;;

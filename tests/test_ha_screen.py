@@ -11,10 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 OMARCHY_SHELL = r'''#!/bin/bash
 printf 'omarchy-shell %s\n' "$*" >> "$CALLS"
 [[ -n ${OMARCHY_PATH:-} ]] || { echo "OMARCHY_PATH is not set" >&2; exit 1; }
+# Like Qt: without a UTF-8 locale, a warning lands on stdout before the reply.
+locale="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
+if [[ ! $locale =~ [Uu][Tt][Ff]-?8 || -n ${NOISY:-} ]]; then
+  printf '\e[33m  WARN\e[0m: Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.\n'
+  printf 'Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.\n'
+fi
 case "$1 $2" in
   "lock status") printf '{"requested":%s}\n' "$(cat "$STATE")" ;;
   "lock setPowerMode")
-    if [[ -n ${OLD_PLUGIN:-} ]]; then echo "Function not found."; exit 1; fi
+    if [[ -n ${OLD_PLUGIN:-} ]]; then echo "Function not found." >&2; exit 1; fi
     [[ "$(cat "$STATE")" == true ]] && echo ok || echo not-locked ;;
   *) exit 1 ;;
 esac
@@ -27,6 +33,7 @@ exit 0
 SYSTEMCTL = r'''#!/bin/bash
 [[ "$*" == "--user show-environment" ]] || exit 1
 printf 'HYPRLAND_INSTANCE_SIGNATURE=from-session\nOMARCHY_PATH=/usr/share/omarchy\nWAYLAND_DISPLAY=wayland-1\n'
+[[ -z ${SESSION_LANG-en_US.UTF-8} ]] || printf 'LANG=%s\n' "${SESSION_LANG-en_US.UTF-8}"
 '''
 
 
@@ -46,7 +53,8 @@ class HaScreenTests(unittest.TestCase):
         self.runtime = self.base / 'runtime'
         self.runtime.mkdir()
         self.env = {k: v for k, v in os.environ.items()
-                    if k not in ('HYPRLAND_INSTANCE_SIGNATURE', 'OMARCHY_PATH', 'WAYLAND_DISPLAY')}
+                    if k not in ('HYPRLAND_INSTANCE_SIGNATURE', 'OMARCHY_PATH', 'WAYLAND_DISPLAY')
+                    and k != 'LANG' and not k.startswith('LC_')}
         self.env.update(PATH=str(self.bin) + os.pathsep + '/usr/bin:/bin', CALLS=str(self.calls),
                         STATE=str(self.state), XDG_RUNTIME_DIR=str(self.runtime))
 
@@ -100,6 +108,36 @@ class HaScreenTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn('did not lock', result.stderr)
         self.assertFalse(any('setPowerMode' in call for call in self.called()))
+
+    def test_ssh_without_a_locale_takes_the_desktop_locale(self):
+        # Home Assistant's SSH login sets no LANG; Qt's warning would precede
+        # the JSON and the reply, so the lock looked missing and the mode unset.
+        result = self.run_screen('off')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('omarchy-shell lock setPowerMode off', self.called())
+        self.assertIn('locked (off)', result.stdout)
+
+    def test_ssh_with_a_locked_screen_switches_mode_without_relocking(self):
+        self.state.write_text('true\n')
+        result = self.run_screen('sides')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('omarchy system lock', self.called())
+        self.assertIn('already locked; switched to sides', result.stdout)
+
+    def test_session_without_a_locale_falls_back_to_c_utf8(self):
+        result = self.run_screen('off', SESSION_LANG='')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('omarchy-shell lock setPowerMode off', self.called())
+
+    def test_non_utf8_caller_locale_is_replaced(self):
+        result = self.run_screen('off', LANG='C')
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_warning_lines_before_a_reply_are_ignored(self):
+        self.state.write_text('true\n')
+        result = self.run_screen('off', LANG='en_US.UTF-8', NOISY='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('already locked; switched to off', result.stdout)
 
     def test_unknown_mode_is_a_usage_error(self):
         result = self.run_screen('dim')
