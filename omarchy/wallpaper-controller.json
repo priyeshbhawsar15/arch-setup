@@ -1,8 +1,10 @@
 {
   "version": 1,
-  "rotationEnabled": false,
-  "wallpaperEnabled": false,
+  "rotationEnabled": true,
+  "wallpaperEnabled": true,
   "intervalMinutes": 30,
+  "folders": ["~/Videos/wallpapers"],
+  "excluded": [],
   "cycle": [],
   "static": [],
   "active": ""
