@@ -50,7 +50,7 @@ elif [[ "$1 $2" == "plugin enable" ]]; then rm -f "$HOME/disabled"
 elif [[ "$1 $2" == "plugin remove" ]]; then rm -rf "$HOME/.config/omarchy/plugins/priyesh.wallpaper-controller"
 fi
 exit 0''')
-        for name in ('omarchy-shell', 'linux-wallpaperengine', 'aether', 'magick', 'zenity', 'wallpaper-controller'):
+        for name in ('omarchy-shell', 'aether', 'magick', 'zenity', 'wallpaper-controller'):
             self.command(name, 'exit 0')
 
     def git(self, *args, cwd=None):

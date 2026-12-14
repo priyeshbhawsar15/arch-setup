@@ -12,7 +12,7 @@ feature_lifecycle "$0" "$@"
 plugin_id="priyesh.wallpaper-controller"
 plugin_url="https://github.com/priyeshbhawsar15/omawallpaper-manager.git"
 plugin_ssh_url="git@github.com:priyeshbhawsar15/omawallpaper-manager.git"
-plugin_commit="73f9f92e6c58501df67bbe743901ddb56adad4b5"
+plugin_commit="542593450259546e7057b0c1d6d58c82a90c3e4a"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 config_seed="$SCRIPT_DIR/omarchy/wallpaper-controller.json"
 config_file="$HOME/.config/omarchy/wallpaper-controller.json"
@@ -107,6 +107,35 @@ rollback_replacement() {
 
 transaction="" swapped=false previously_enabled=false replacement_backup=""
 
+# Watched folders come from the seed (~/Videos/wallpapers). Every video in
+# them rotates by itself, and files added later join the rotation.
+seed_folders() {
+  jq -r '.folders[]?' "$config_seed" | while IFS= read -r folder; do
+    [[ "$folder" == "~/"* ]] && folder="$HOME/${folder#\~/}"
+    printf '%s\n' "$folder"
+  done
+}
+
+wallpaper_folders_current() {
+  local folder
+  [[ -f "$config_file" ]] || return 1
+  while IFS= read -r folder; do
+    [[ -d "$folder" ]] || return 1
+    jq -e --arg want "$(realpath -m -- "$folder")" --arg home "$HOME" \
+      'any(.folders[]?; (if startswith("~/") then $home + .[1:] else . end) == $want)' \
+      "$config_file" >/dev/null || return 1
+  done < <(seed_folders)
+}
+
+watch_wallpaper_folders() {
+  local folder
+  while IFS= read -r folder; do
+    mkdir -p -- "$folder"
+    wallpaper-controller add-folder "$folder" >/dev/null
+    log "Watching $folder: its videos and images rotate automatically."
+  done < <(seed_folders)
+}
+
 seed_configuration() {
   [[ -f "$config_seed" ]] || fail "missing managed configuration seed: $config_seed"
   if [[ -f "$config_file" ]]; then
@@ -196,7 +225,7 @@ install_dependency magick imagemagick repo
 install_dependency zenity zenity repo
 install_dependency ffmpeg ffmpeg repo
 
-if plugin_checkout_is_current && plugin_is_enabled && [[ -f "$config_file" ]]; then
+if plugin_checkout_is_current && plugin_is_enabled && [[ -f "$config_file" ]] && wallpaper_folders_current; then
   log "Wallpaper Controller is already installed."
   exit 0
 fi
@@ -207,6 +236,7 @@ fi
 
 seed_configuration
 "$plugin_dir/install.sh"
+watch_wallpaper_folders
 
 if ! plugin_is_enabled; then
   if ! omarchy plugin enable "$plugin_id"; then
@@ -219,5 +249,10 @@ fi
 
 rm -f -- "$disabled_binding_toggle"
 reload_hyprland
+if [[ "$swapped" == true ]]; then
+  # The plugin's service is keepLoaded: disable/enable and plugin reloads keep
+  # its old component (and its old rotation/scan timer) until the shell restarts.
+  omarchy restart shell
+fi
 wallpaper-controller restore >/dev/null
 log "Installed Wallpaper Controller at $plugin_commit and restored the saved wallpaper settings."

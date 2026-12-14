@@ -12,8 +12,8 @@ SOURCES = json.loads((ROOT / 'config/plugin-sources.json').read_text())
 
 
 class WallpaperController(unittest.TestCase):
-    def test_pinned_to_wallpaper_first_apply(self):
-        self.assertEqual(SOURCES['install-wallpaper-controller.sh']['pin'], '73f9f92e6c58501df67bbe743901ddb56adad4b5')
+    def test_pinned_to_watched_folders(self):
+        self.assertEqual(SOURCES['install-wallpaper-controller.sh']['pin'], '542593450259546e7057b0c1d6d58c82a90c3e4a')
 
     def test_no_wallpaper_engine_renderer(self):
         for name in ('install-wallpaper-controller.sh', 'hypr/scripts/monitor-mode-toggle.sh'):
@@ -26,6 +26,12 @@ class WallpaperController(unittest.TestCase):
         seed = json.loads((ROOT / 'omarchy/wallpaper-controller.json').read_text())
         self.assertNotIn('spanGroups', seed)
         self.assertNotIn('renderer', seed)
+
+    def test_seed_watches_video_folder(self):
+        seed = json.loads((ROOT / 'omarchy/wallpaper-controller.json').read_text())
+        self.assertEqual(seed['folders'], ['~/Videos/wallpapers'])
+        self.assertTrue(seed['rotationEnabled'] and seed['wallpaperEnabled'])
+        self.assertFalse([item for item in seed['cycle'] if item.startswith('we:')])
 
 
 class LockExplorer(unittest.TestCase):

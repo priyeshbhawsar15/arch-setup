@@ -89,7 +89,7 @@ The separate dotfiles repository remains authoritative for Neovim, Starship, tmu
 
 For private sources, authenticate and configure the actual Git transport before apply. For HTTPS, use an authorized `gh auth login` and `gh auth setup-git`; a successful CLI login alone does not configure SSH. SSH sources require keys, repository access and verified host trust. Source checks are bounded/noninteractive; exact clean local pinned sources can be reconciled offline.
 
-Credentials, OAuth, game files, Workshop downloads, vaults, runner binaries and service pairing are external prerequisites. Never put tokens into a tracked profile. `--settings` accepts local secret-file references for supported widgets; those files must be user-only (0600), and generated runtime config remains private. See `profiles/settings.example.json`. Existing entity mappings and unrelated config are preserved. Local configuration presence is not proof that a remote service works; perform the documented connectivity/pairing acceptance.
+Credentials, OAuth, game files, wallpaper videos (`~/Videos/wallpapers`), vaults, runner binaries and service pairing are external prerequisites. Never put tokens into a tracked profile. `--settings` accepts local secret-file references for supported widgets; those files must be user-only (0600), and generated runtime config remains private. See `profiles/settings.example.json`. Existing entity mappings and unrelated config are preserved. Local configuration presence is not proof that a remote service works; perform the documented connectivity/pairing acceptance.
 
 ## Verification and recovery
 
