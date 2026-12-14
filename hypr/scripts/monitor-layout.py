@@ -19,7 +19,7 @@ def load_config(path):
     if not isinstance(config, dict):
         raise ValueError('monitor policy must be an object')
     roles = config['monitors']
-    allowed = {'monitors', 'toolkitScale', 'windowSpan', 'singleMonitorKeep', 'singleMonitorDisable', 'wallpaperSpan', 'lockMain', 'lockSides', 'lockKeepLink', 'widgetTargets', 'sunshineStream'}
+    allowed = {'monitors', 'toolkitScale', 'windowSpan', 'singleMonitorKeep', 'singleMonitorDisable', 'wallpaperSpan', 'lockMain', 'lockSides', 'lockKeepLink', 'lockDisable', 'widgetTargets', 'sunshineStream'}
     if set(config) - allowed or not isinstance(roles, dict) or not roles:
         raise ValueError('monitor policy must have roles and no unknown fields')
     identities = []
@@ -46,8 +46,8 @@ def load_config(path):
         identities.append((selectors[0], entry[selectors[0]]))
     if len(set(identities)) != len(identities):
         raise ValueError('monitor identities must be unique; include serials for identical models')
-    for key in ('windowSpan', 'singleMonitorDisable', 'wallpaperSpan', 'lockSides', 'lockKeepLink'):
-        if key == 'lockKeepLink' and key not in config:
+    for key in ('windowSpan', 'singleMonitorDisable', 'wallpaperSpan', 'lockSides', 'lockKeepLink', 'lockDisable'):
+        if key in ('lockKeepLink', 'lockDisable') and key not in config:
             continue
         if not isinstance(config[key], list) or len(set(config[key])) != len(config[key]):
             raise ValueError(f'{key} must contain distinct monitor roles')
@@ -334,6 +334,9 @@ def install(config, config_path, repo, hypr_only=False):
         # Displays that drop their link after DPMS off stay powered under the
         # lock's black overlay instead (Lock Explorer keepLinkMonitors).
         keep_link = names(config.get('lockKeepLink', []))
+        # Displays whose link drops relight under DPMS are disabled as outputs
+        # once the main is dark instead (Lock Explorer disableMonitors).
+        disable = names(config.get('lockDisable', []))
         if path.exists():
             data = json.loads(path.read_text())
             original = json.dumps(data)
@@ -341,10 +344,10 @@ def install(config, config_path, repo, hypr_only=False):
                 if plugin.get('id') == 'hancore.shibumi.state':
                     presentation = plugin.setdefault('shibumi', {}).setdefault('presentation', {})
                     presentation['mainMonitorDescription'] = ''
-                if plugin.get('id') == 'io.github.sirjul1337.lock-explorer' and main and sides is not None and span is not None and keep_link is not None:
+                if plugin.get('id') == 'io.github.sirjul1337.lock-explorer' and main and sides is not None and span is not None and keep_link is not None and disable is not None:
                     power = plugin.get('phasedPower')
                     if power:
-                        power.update(main=main[0], sides=sides, ddcPowerOffMonitors=[], keepLinkMonitors=keep_link)
+                        power.update(main=main[0], sides=sides, ddcPowerOffMonitors=[], keepLinkMonitors=keep_link, disableMonitors=disable)
                     plugin['wallpaperSpanGroups'] = [span] if span else []
             if json.dumps(data) != original:
                 save(path, (json.dumps(data, indent=2) + '\n').encode())

@@ -11,7 +11,7 @@ feature_lifecycle "$0" "$@"
 plugin_id="io.github.sirjul1337.lock-explorer"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-lock-explorer.git"
 plugin_revision="v2.1.0 with monitor spanning and power controls"
-plugin_commit="a79041395c0c2014a4bbbb4ae28106c600de75d1"
+plugin_commit="5adf1b2466ab81ec7226bcce28f3800ec41eee29"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 shell_config="$HOME/.config/omarchy/shell.json"
 menu_file="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
@@ -153,6 +153,7 @@ managed_config_is_current() {
       and .phasedPower.sides == [$policy.lockSides[] | $roles[.]]
       and .phasedPower.ddcPowerOffMonitors == []
       and .phasedPower.keepLinkMonitors == [$policy.lockKeepLink[]? | $roles[.]]
+      and .phasedPower.disableMonitors == [$policy.lockDisable[]? | $roles[.]]
       and (.phasedPower.mainTimeoutMs | integer_between(1000; 3600000))
       and (.phasedPower.sideTimeoutMs | integer_between(1000; 3600000))
       and (.phasedPower.mainTint | integer_between(0; 100))
@@ -183,8 +184,10 @@ power['main'] = roles[policy['lockMain']]
 power['sides'] = [roles[r] for r in policy['lockSides']]
 power['ddcPowerOffMonitors'] = []  # These displays power off through DPMS; DDC is unreliable.
 # The Lenovos drop their link a few seconds after DPMS off and come back lit,
-# so powering them off loops all lock long; they stay on under the black overlay.
+# so DPMS cannot keep them off. lockDisable takes them off as outputs once the
+# main is dark; lockKeepLink would instead keep them lit under the black overlay.
 power['keepLinkMonitors'] = [roles[r] for r in policy.get('lockKeepLink', [])]
+power['disableMonitors'] = [roles[r] for r in policy.get('lockDisable', [])]
 power.setdefault('mainTimeoutMs', power.get('offMs', 60000))
 power.setdefault('sideTimeoutMs', power.get('dimMs', 300000))
 power.setdefault('mainTint', 100)

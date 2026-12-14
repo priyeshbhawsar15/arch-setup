@@ -31,9 +31,9 @@ class WallpaperController(unittest.TestCase):
 class LockExplorer(unittest.TestCase):
     TEXT = (ROOT / 'install-lock-explorer.sh').read_text()
 
-    def test_pinned_to_keep_link_sides(self):
-        self.assertEqual(SOURCES['install-lock-explorer.sh']['pin'], 'a79041395c0c2014a4bbbb4ae28106c600de75d1')
-        self.assertIn('plugin_commit="a79041395c0c2014a4bbbb4ae28106c600de75d1"', self.TEXT)
+    def test_pinned_to_disabled_sides(self):
+        self.assertEqual(SOURCES['install-lock-explorer.sh']['pin'], '5adf1b2466ab81ec7226bcce28f3800ec41eee29')
+        self.assertIn('plugin_commit="5adf1b2466ab81ec7226bcce28f3800ec41eee29"', self.TEXT)
 
     def test_ensures_lock_feed_module(self):
         self.assertRegex(self.TEXT, r'pacman -Q owe-lockfeed[^\n]*\|\|[^\n]*omarchy pkg add owe-lockfeed')
@@ -53,13 +53,16 @@ class LockExplorer(unittest.TestCase):
         self.assertNotIn('video', entry)
         self.assertEqual(entry['design'], 'keep')
         self.assertEqual(entry['wallpaperSpanGroups'], [['DP-5', 'DP-4']])
-        # The Lenovos drop their link after DPMS off; they stay powered under black.
-        self.assertEqual(entry['phasedPower']['keepLinkMonitors'], ['DP-5', 'DP-4'])
+        # The Lenovos drop their link after DPMS off and come back lit, so they
+        # are disabled as outputs once the main is dark, not powered via DPMS.
+        self.assertEqual(entry['phasedPower']['disableMonitors'], ['DP-5', 'DP-4'])
+        self.assertEqual(entry['phasedPower']['keepLinkMonitors'], [])
 
     def test_current_check_requires_no_lock_video(self):
         check = self.TEXT.split('managed_config_is_current() {', 1)[1].split('\n}\n', 1)[0]
         self.assertIn('(has("video") | not)', check)
         self.assertIn('.phasedPower.keepLinkMonitors == [$policy.lockKeepLink[]? | $roles[.]]', check)
+        self.assertIn('.phasedPower.disableMonitors == [$policy.lockDisable[]? | $roles[.]]', check)
 
 
 if __name__ == '__main__':
