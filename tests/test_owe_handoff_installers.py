@@ -32,8 +32,8 @@ class LockExplorer(unittest.TestCase):
     TEXT = (ROOT / 'install-lock-explorer.sh').read_text()
 
     def test_pinned_to_keep_link_sides(self):
-        self.assertEqual(SOURCES['install-lock-explorer.sh']['pin'], 'a79041395c0c2014a4bbbb4ae28106c600de75d1')
-        self.assertIn('plugin_commit="a79041395c0c2014a4bbbb4ae28106c600de75d1"', self.TEXT)
+        self.assertEqual(SOURCES['install-lock-explorer.sh']['pin'], '065ec38ce489a228ad5eca06fb0087cd0fcb4868')
+        self.assertIn('plugin_commit="065ec38ce489a228ad5eca06fb0087cd0fcb4868"', self.TEXT)
 
     def test_ensures_lock_feed_module(self):
         self.assertRegex(self.TEXT, r'pacman -Q owe-lockfeed[^\n]*\|\|[^\n]*omarchy pkg add owe-lockfeed')

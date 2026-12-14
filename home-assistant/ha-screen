@@ -1,0 +1,95 @@
+#!/bin/bash
+# Managed by arch-setups: install-ha-screen-control.sh
+#
+# Screen lock modes for Home Assistant automations (usually run over SSH):
+#   ha-screen lock   Lock with the normal Lock Explorer behaviour. Already
+#                    locked: light every output and restart the countdowns.
+#   ha-screen off    Lock with every monitor off. Already locked: turn them off.
+#   ha-screen sides  Lock with the main monitor off and the side monitors kept
+#                    awake. Already locked: light the sides and keep them on.
+# Also installed as ha-screen-lock, ha-screen-off and ha-screen-sides.
+# Modes last until unlock; input still wakes every monitor, as usual.
+set -euo pipefail
+
+name="$(basename -- "$0")"
+case "$name" in
+  ha-screen-lock|ha-screen-off|ha-screen-sides) mode="${name#ha-screen-}" ;;
+  *) mode="${1:-}" ;;
+esac
+case "$mode" in
+  lock) power_mode=normal ;;
+  off) power_mode=off ;;
+  sides) power_mode=sides-awake ;;
+  -h|--help)
+    sed -n '4,11p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0 ;;
+  *)
+    printf 'Usage: ha-screen lock|off|sides\n' >&2
+    exit 2 ;;
+esac
+
+fail() {
+  printf 'ha-screen: %s\n' "$*" >&2
+  exit 1
+}
+
+# SSH sessions lack the desktop's environment; UWSM exports it to the user
+# manager. Values already set (a desktop terminal) win.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} || -z ${OMARCHY_PATH:-} || -z ${WAYLAND_DISPLAY:-} ]] \
+    || ! command -v omarchy-shell >/dev/null 2>&1; then
+  session_env="$(systemctl --user show-environment 2>/dev/null)" \
+    || fail "no user session manager; is anyone logged in to the desktop?"
+  while IFS='=' read -r key value; do
+    case "$key" in
+      HYPRLAND_INSTANCE_SIGNATURE|OMARCHY_PATH|WAYLAND_DISPLAY)
+        [[ -n ${!key:-} ]] || export "$key=$value" ;;
+      PATH)
+        command -v omarchy-shell >/dev/null 2>&1 || export PATH="$value" ;;
+    esac
+  done <<<"$session_env"
+fi
+[[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || fail "Hyprland is not running"
+command -v omarchy-shell >/dev/null 2>&1 || fail "omarchy-shell not found"
+command -v jq >/dev/null 2>&1 || fail "jq not found"
+
+# Two automations firing together must not interleave lock and mode calls.
+exec 9>"$XDG_RUNTIME_DIR/ha-screen.lock"
+flock -w 20 9 || fail "another ha-screen call is still running"
+
+lock_requested() {
+  local status
+  status="$(omarchy-shell lock status 2>/dev/null)" || return 2
+  [[ "$(jq -r '.requested' <<<"$status" 2>/dev/null)" == true ]]
+}
+
+state=0
+lock_requested || state=$?
+((state <= 1)) || fail "the lock screen is not answering (is Lock Explorer enabled?)"
+was_locked=true
+if ((state == 1)); then
+  was_locked=false
+  omarchy system lock
+  for ((attempt = 0; attempt < 50; attempt++)); do
+    lock_requested && break
+    sleep 0.1
+  done
+  lock_requested || fail "the screen did not lock"
+fi
+
+# A fresh lock already runs the normal behaviour.
+if [[ $mode != lock || $was_locked == true ]]; then
+  result="$(omarchy-shell lock setPowerMode "$power_mode" 2>&1)" || result="${result:-failed}"
+  case "$result" in
+    ok) ;;
+    "Function not found."*) fail "Lock Explorer is too old for power modes; run install-lock-explorer.sh" ;;
+    no-phased-power) fail "Lock Explorer has no phasedPower settings; run install-lock-explorer.sh" ;;
+    *) fail "could not set power mode $power_mode: $result" ;;
+  esac
+fi
+
+if [[ $was_locked == true ]]; then
+  printf 'ha-screen: already locked; switched to %s\n' "$mode"
+else
+  printf 'ha-screen: locked (%s)\n' "$mode"
+fi
