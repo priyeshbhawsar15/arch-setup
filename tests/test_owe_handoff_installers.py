@@ -53,13 +53,18 @@ class LockExplorer(unittest.TestCase):
         self.assertNotIn('video', entry)
         self.assertEqual(entry['design'], 'keep')
         self.assertEqual(entry['wallpaperSpanGroups'], [['DP-5', 'DP-4']])
-        # The Lenovos drop their link after DPMS off; they stay powered under black.
-        self.assertEqual(entry['phasedPower']['keepLinkMonitors'], ['DP-5', 'DP-4'])
+        # The Lenovos drop their link after DPMS off, so they are disabled
+        # once every output is dark instead of being kept lit under black.
+        self.assertEqual(entry['phasedPower']['disableMonitors'], ['DP-5', 'DP-4'])
+        self.assertEqual(entry['phasedPower']['keepLinkMonitors'], [])
+        # Disabling needs every output at 100%, so a fresh side tint starts there.
+        self.assertEqual(entry['phasedPower']['sideTint'], 100)
 
     def test_current_check_requires_no_lock_video(self):
         check = self.TEXT.split('managed_config_is_current() {', 1)[1].split('\n}\n', 1)[0]
         self.assertIn('(has("video") | not)', check)
         self.assertIn('.phasedPower.keepLinkMonitors == [$policy.lockKeepLink[]? | $roles[.]]', check)
+        self.assertIn('.phasedPower.disableMonitors == [$policy.lockDisable[]? | $roles[.]]', check)
 
 
 if __name__ == '__main__':

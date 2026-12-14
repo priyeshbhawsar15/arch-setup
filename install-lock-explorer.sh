@@ -153,6 +153,7 @@ managed_config_is_current() {
       and .phasedPower.sides == [$policy.lockSides[] | $roles[.]]
       and .phasedPower.ddcPowerOffMonitors == []
       and .phasedPower.keepLinkMonitors == [$policy.lockKeepLink[]? | $roles[.]]
+      and .phasedPower.disableMonitors == [$policy.lockDisable[]? | $roles[.]]
       and (.phasedPower.mainTimeoutMs | integer_between(1000; 3600000))
       and (.phasedPower.sideTimeoutMs | integer_between(1000; 3600000))
       and (.phasedPower.mainTint | integer_between(0; 100))
@@ -183,12 +184,15 @@ power['main'] = roles[policy['lockMain']]
 power['sides'] = [roles[r] for r in policy['lockSides']]
 power['ddcPowerOffMonitors'] = []  # These displays power off through DPMS; DDC is unreliable.
 # The Lenovos drop their link a few seconds after DPMS off and come back lit,
-# so powering them off loops all lock long; they stay on under the black overlay.
+# so DPMS alone loops all lock long. lockDisable outputs are disabled once
+# every output is dark (a disabled output stays off through link drops);
+# lockKeepLink outputs would instead stay powered under the black overlay.
 power['keepLinkMonitors'] = [roles[r] for r in policy.get('lockKeepLink', [])]
+power['disableMonitors'] = [roles[r] for r in policy.get('lockDisable', [])]
 power.setdefault('mainTimeoutMs', power.get('offMs', 60000))
 power.setdefault('sideTimeoutMs', power.get('dimMs', 300000))
 power.setdefault('mainTint', 100)
-power.setdefault('sideTint', 90)
+power.setdefault('sideTint', 100)  # disableMonitors needs every output at 100%
 for key in ('offMs', 'dimMs', 'overlayOpacity'):
     power.pop(key, None)
 entry['wallpaperSpanGroups'] = [[roles[r] for r in policy['wallpaperSpan']]] if policy['wallpaperSpan'] else []

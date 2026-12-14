@@ -214,7 +214,9 @@ class MonitorPolicyTest(unittest.TestCase):
             self.assertEqual(plugins[2]['phasedPower']['sideTint'], 42)
             self.assertEqual(plugins[2]['phasedPower']['main'], 'HDMI-A-1')
             self.assertEqual(plugins[2]['phasedPower']['ddcPowerOffMonitors'], [])
-            self.assertEqual(plugins[2]['phasedPower']['keepLinkMonitors'], ['DP-9', 'DP-8'])
+            # The Lenovos are disabled once every output is dark, not kept lit under black.
+            self.assertEqual(plugins[2]['phasedPower']['disableMonitors'], ['DP-9', 'DP-8'])
+            self.assertEqual(plugins[2]['phasedPower']['keepLinkMonitors'], [])
             self.assertEqual(plugins[2]['video'], 'keep')
             self.assertEqual((core / 'GroupSlot.qml').read_text(), 'old')
             self.assertEqual((core / 'BarSection.qml').read_text(), 'old')
@@ -240,6 +242,24 @@ class MonitorPolicyTest(unittest.TestCase):
             data = json.loads((home / '.config/omarchy/system-metrics.json').read_text())
             self.assertEqual(data['targetScreen'], 'DP-4')
 
+
+    def test_lock_disable_and_keep_link_cannot_share_a_role(self):
+        policy = json.loads((REPO / 'monitor-layout.json').read_text())
+        policy['lockKeepLink'] = ['side_left']
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'policy.json'
+            path.write_text(json.dumps(policy))
+            with self.assertRaisesRegex(ValueError, 'lockKeepLink'):
+                layout.load_config(path)
+
+    def test_lock_disable_must_name_known_roles(self):
+        policy = json.loads((REPO / 'monitor-layout.json').read_text())
+        policy['lockDisable'] = ['nowhere']
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'policy.json'
+            path.write_text(json.dumps(policy))
+            with self.assertRaisesRegex(ValueError, 'unknown role nowhere in lockDisable'):
+                layout.load_config(path)
 
 if __name__ == '__main__':
     unittest.main()
