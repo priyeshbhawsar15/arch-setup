@@ -8,7 +8,7 @@ source "$SCRIPT_DIR/lib.sh"
 feature_lifecycle "$0" "$@"
 
 source_url="https://github.com/priyeshbhawsar15/owe.git"
-pin="99e0bd9a29787fcf36e6ef07fc9b6113d87efb60"
+pin="51b1f535bf6414d667c19475a6055111c33454fb"
 package_dir="$SCRIPT_DIR/packaging/owe-span"
 layout="${ARCH_SETUPS_MONITOR_LAYOUT:-$SCRIPT_DIR/monitor-layout.json}"
 owe_config="${XDG_CONFIG_HOME:-$HOME/.config}/owe/config.toml"
