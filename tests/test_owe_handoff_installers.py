@@ -31,8 +31,9 @@ class WallpaperController(unittest.TestCase):
 class LockExplorer(unittest.TestCase):
     TEXT = (ROOT / 'install-lock-explorer.sh').read_text()
 
-    def test_pinned_to_owe_lock_feed(self):
-        self.assertEqual(SOURCES['install-lock-explorer.sh']['pin'], '014ad1cce59e86506bc89d06e7004e19d5501f4a')
+    def test_pinned_to_keep_link_sides(self):
+        self.assertEqual(SOURCES['install-lock-explorer.sh']['pin'], 'a79041395c0c2014a4bbbb4ae28106c600de75d1')
+        self.assertIn('plugin_commit="a79041395c0c2014a4bbbb4ae28106c600de75d1"', self.TEXT)
 
     def test_ensures_lock_feed_module(self):
         self.assertRegex(self.TEXT, r'pacman -Q owe-lockfeed[^\n]*\|\|[^\n]*omarchy pkg add owe-lockfeed')
@@ -52,10 +53,13 @@ class LockExplorer(unittest.TestCase):
         self.assertNotIn('video', entry)
         self.assertEqual(entry['design'], 'keep')
         self.assertEqual(entry['wallpaperSpanGroups'], [['DP-5', 'DP-4']])
+        # The Lenovos drop their link after DPMS off; they stay powered under black.
+        self.assertEqual(entry['phasedPower']['keepLinkMonitors'], ['DP-5', 'DP-4'])
 
     def test_current_check_requires_no_lock_video(self):
         check = self.TEXT.split('managed_config_is_current() {', 1)[1].split('\n}\n', 1)[0]
         self.assertIn('(has("video") | not)', check)
+        self.assertIn('.phasedPower.keepLinkMonitors == [$policy.lockKeepLink[]? | $roles[.]]', check)
 
 
 if __name__ == '__main__':

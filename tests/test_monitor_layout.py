@@ -214,6 +214,7 @@ class MonitorPolicyTest(unittest.TestCase):
             self.assertEqual(plugins[2]['phasedPower']['sideTint'], 42)
             self.assertEqual(plugins[2]['phasedPower']['main'], 'HDMI-A-1')
             self.assertEqual(plugins[2]['phasedPower']['ddcPowerOffMonitors'], [])
+            self.assertEqual(plugins[2]['phasedPower']['keepLinkMonitors'], ['DP-9', 'DP-8'])
             self.assertEqual(plugins[2]['video'], 'keep')
             self.assertEqual((core / 'GroupSlot.qml').read_text(), 'old')
             self.assertEqual((core / 'BarSection.qml').read_text(), 'old')
