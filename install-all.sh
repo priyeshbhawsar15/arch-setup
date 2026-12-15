@@ -27,6 +27,7 @@ installers=(
   install-keyd.sh
   install-greeter-no-audio.sh
   install-greeter-idle.sh
+  install-windows-dual-boot.sh
   install-desk-approve.sh
   install-zsh.sh
   install-hyprland.sh

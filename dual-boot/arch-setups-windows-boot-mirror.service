@@ -1,0 +1,14 @@
+[Unit]
+Description=Mirror Windows Boot Manager onto the systemd-boot EFI partition
+ConditionPathExists=/etc/arch-setups/windows-boot.conf
+RequiresMountsFor=/boot /efi
+# omarchy-boot-confirm runs `omarchy-boot-sync windows`, which shows the boot
+# menu while Windows is on the ESP: refresh the mirror first.
+Before=omarchy-boot-confirm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/arch-setups-windows-boot-mirror sync
+
+[Install]
+WantedBy=multi-user.target
