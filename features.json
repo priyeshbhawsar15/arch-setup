@@ -12,7 +12,8 @@
     "install-github-cli.sh",
     "install-t3code.sh",
     "install-steam.sh",
-    "install-lutris.sh"
+    "install-lutris.sh",
+    "install-greeter-idle.sh"
   ],
   "disabledInstallers": []
 }

@@ -1,0 +1,13 @@
+# Managed by arch-setups/install-greeter-idle.sh
+[Unit]
+Description=Power down idle Omarchy login displays
+ConditionUser=greeter
+
+[Service]
+Environment=XDG_CACHE_HOME=%t/cache XDG_STATE_HOME=%t/state XDG_DATA_HOME=%t/data
+ExecStart=/etc/arch-setups/greeter-idle/start
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
