@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Desk Approve</title>
+  <link rel="stylesheet" href="/desk.css">
+  <script src="/desk.js" defer></script>
+</head>
+<body>
+<main>
+  <header><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+    <path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6Z"/><path d="m8 12 3 3 5-6"/>
+  </svg>Desk Approve</header>
+  <section>
+    <p id="host"></p>
+    <h1 id="title">Connect to your PC</h1>
+    <p id="detail">Type the entire code in the PC password field, then press Enter. Check the request within 30 seconds.</p>
+    <output id="value" hidden></output>
+    <p id="status" role="status"></p>
+    <button id="primary" disabled>Check request</button>
+    <button id="reset" hidden>New code</button>
+    <noscript>Enable JavaScript and open this page in Chrome to use passkeys.</noscript>
+  </section>
+  <footer>Approval opens the physical desktop. Only approve a request you just started.</footer>
+</main>
+</body>
+</html>

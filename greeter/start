@@ -1,0 +1,15 @@
+#!/bin/bash
+# Managed by arch-setups/install-greeter-idle.sh
+set -eu
+
+# The user manager starts before the greeter compositor. Its instance list
+# is local to the greeter's runtime directory, even on a multi-user host.
+while true; do
+  if read -r signature socket < <(hyprctl -j instances 2>/dev/null |
+      jq -r '.[] | [.instance, .wl_socket] | @tsv') &&
+      [[ -S "$XDG_RUNTIME_DIR/$socket" && -S "$XDG_RUNTIME_DIR/hypr/$signature/.socket.sock" ]]; then
+    export HYPRLAND_INSTANCE_SIGNATURE="$signature" WAYLAND_DISPLAY="$socket"
+    exec quickshell --path /etc/arch-setups/greeter-idle/idle.qml
+  fi
+  sleep 1
+done

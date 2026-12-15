@@ -26,6 +26,8 @@ installers=(
   install-sunshine.sh
   install-keyd.sh
   install-greeter-no-audio.sh
+  install-greeter-idle.sh
+  install-desk-approve.sh
   install-zsh.sh
   install-hyprland.sh
   install-sddm-autologin.sh

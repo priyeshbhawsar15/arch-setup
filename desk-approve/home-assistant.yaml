@@ -1,0 +1,9 @@
+# Use the PC's Tailscale HTTPS name. Open in an external browser on Android.
+type: button
+name: Approve PC access
+icon: mdi:shield-key-outline
+tap_action:
+  action: url
+  url_path: https://pc.example.invalid:8443/
+hold_action:
+  action: none

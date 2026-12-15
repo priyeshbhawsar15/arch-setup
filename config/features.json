@@ -17,6 +17,8 @@
   "install-tailscale.sh": {"pending": "Enroll this device with tailscale up; daemon startup alone is not enrollment."},
   "install-keyd.sh": {},
   "install-greeter-no-audio.sh": {},
+  "install-greeter-idle.sh": {},
+  "install-desk-approve.sh": {"requires": ["install-tailscale.sh"], "pending": "Enroll a browser passkey locally with ./install-desk-approve.sh --pair after Tailscale enrollment, then use --phone with pinned Lock Explorer. Staging does not activate phone authentication."},
   "install-zsh.sh": {},
   "install-hyprland.sh": {"session": true},
   "install-sddm-autologin.sh": {"session": true, "pending": "Verify next-boot automatic login, secure native lock and remote unlocking; enabling does not reboot or restart SDDM."},
