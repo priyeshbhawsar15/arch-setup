@@ -1,0 +1,15 @@
+# Managed by arch-setups/install-windows-dual-boot.sh
+# Runs after Omarchy's 90-mkinitcpio-install.hook has published a new
+# systemd-boot, and copies it to the firmware fallback loader, which Omarchy
+# leaves alone while the Windows boot mirror is on its ESP.
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed
+Target = usr/lib/systemd/systemd
+
+[Action]
+Description = Refreshing the firmware fallback loader beside the Windows boot mirror...
+When = PostTransaction
+Exec = /usr/local/bin/arch-setups-windows-boot-mirror fallback

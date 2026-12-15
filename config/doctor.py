@@ -287,6 +287,17 @@ def inspect(preflight=False, dotfiles=None, profile_path=None):
                    and (unit_root / (unit + '.d') / '90-arch-setups-greeter-no-audio.conf').read_bytes() == guard
                    for unit in ('pipewire.socket', 'pipewire.service', 'pipewire-pulse.socket', 'pipewire-pulse.service', 'wireplumber.service'))
         add('greeter-audio', 'ok' if good else 'error', 'The login screen cannot start PipeWire.' if good else 'Greeter audio guard drop-ins are missing or changed; rerun install-greeter-no-audio.sh.')
+    if 'install-windows-dual-boot.sh' in selected:
+        if not Path('/etc/arch-setups/windows-boot.conf').is_file():
+            add('windows-dual-boot', 'ok', 'Nothing to mirror: no Windows boot manager on another EFI partition, or Omarchy is not on systemd-boot.')
+        else:
+            enabled, _ = command(['systemctl', 'is-enabled', '--quiet', 'arch-setups-windows-boot-mirror.service'])
+            code, state = command(['/usr/local/bin/arch-setups-windows-boot-mirror', 'status'])
+            good = enabled == 0 and code == 0 and 'mirror   ours' in state
+            listed, _ = command(['/usr/local/bin/reboot-to-windows', '--check'])
+            add('windows-dual-boot', 'ok' if good else 'error',
+                ('systemd-boot lists Windows.' if listed == 0 else 'Windows is mirrored; systemd-boot lists it from the next boot.')
+                if good else 'The Windows boot mirror or its boot service is missing; rerun install-windows-dual-boot.sh.')
     if 'install-hyprland.sh' in selected:
         code, errors = command(['hyprctl', 'configerrors'])
         add('hypr-configuration', 'ok' if code == 0 and not errors.strip() else 'error', 'Live Hyprland configuration is valid.' if code == 0 and not errors.strip() else 'Hyprland reports configuration errors or cannot be queried.')

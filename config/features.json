@@ -18,6 +18,7 @@
   "install-keyd.sh": {},
   "install-greeter-no-audio.sh": {},
   "install-greeter-idle.sh": {},
+  "install-windows-dual-boot.sh": {"commands": ["efibootmgr", "jq"]},
   "install-desk-approve.sh": {"requires": ["install-tailscale.sh"], "pending": "Enroll a browser passkey locally with ./install-desk-approve.sh --pair after Tailscale enrollment, then use --phone with pinned Lock Explorer. Staging does not activate phone authentication."},
   "install-zsh.sh": {},
   "install-hyprland.sh": {"session": true},

@@ -1,0 +1,183 @@
+#!/bin/bash
+# Mirror Windows' boot files from Windows' own EFI system partition (on another
+# disk) onto the ESP systemd-boot starts from, so systemd-boot lists Windows
+# next to Omarchy. Runs as root. Installed by install-windows-dual-boot.sh as
+# /usr/local/bin/arch-setups-windows-boot-mirror; see docs/dual-boot.md.
+#
+#   sync      refresh the mirror from Windows' ESP, then the fallback loader
+#   fallback  refresh only the firmware fallback loader (pacman hook)
+#   remove    delete the mirror and give the fallback loader back to Omarchy
+#   status    print the mirror and fallback state (read-only)
+set -euo pipefail
+
+CONF=${ARCH_SETUPS_WINDOWS_BOOT_CONF:-/etc/arch-setups/windows-boot.conf}
+MARKER=.arch-setups-windows-mirror
+OMARCHY_BOOT_SYNC=${ARCH_SETUPS_OMARCHY_BOOT_SYNC:-omarchy-boot-sync}
+LOCK=${ARCH_SETUPS_WINDOWS_BOOT_LOCK:-/run/lock/arch-setups-windows-boot.lock}
+
+die() { printf 'windows-boot-mirror: %s\n' "$*" >&2; exit 1; }
+say() { printf '%s\n' "$*"; }
+
+# The ESP systemd-boot starts from, as Omarchy's boot tooling resolves it.
+esp_path() {
+  if [[ -n ${ARCH_SETUPS_ESP:-} ]]; then
+    printf '%s\n' "$ARCH_SETUPS_ESP"
+    return
+  fi
+  local esp
+  IFS=$'\t' read -r esp _ < <(omarchy-boot-partitions) || die 'omarchy-boot-partitions could not resolve the ESP'
+  [[ -d $esp/EFI ]] || die "no EFI directory on the ESP at $esp"
+  printf '%s\n' "$esp"
+}
+
+windows_partuuid() {
+  local value
+  [[ -f $CONF ]] || die "missing $CONF; rerun install-windows-dual-boot.sh"
+  value=$(sed -n 's/^WINDOWS_ESP_PARTUUID=//p' "$CONF" | tail -n 1)
+  [[ $value =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
+    die "$CONF has no valid WINDOWS_ESP_PARTUUID"
+  printf '%s\n' "$value"
+}
+
+MOUNTED=""
+cleanup() {
+  if [[ -n $MOUNTED ]]; then
+    umount -- "$MOUNTED" 2>/dev/null || true
+    rmdir -- "$MOUNTED" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+# Sets SRC_ROOT to the directory holding Windows' ESP, mounted read-only for
+# this run. Returns 3 when the disk is absent, 4 when it is the ESP systemd-boot
+# already starts from.
+SRC_ROOT=""
+windows_root() {
+  local esp=$1 uuid dev esp_dev
+  if [[ -n ${ARCH_SETUPS_WINDOWS_SOURCE:-} ]]; then
+    SRC_ROOT=$ARCH_SETUPS_WINDOWS_SOURCE
+    return 0
+  fi
+  uuid=$(windows_partuuid)
+  dev=/dev/disk/by-partuuid/$uuid
+  [[ -b $dev ]] || return 3
+  dev=$(readlink -f -- "$dev")
+  esp_dev=$(findmnt -n -o SOURCE --target "$esp" | tail -n 1)
+  [[ $(readlink -f -- "${esp_dev%%\[*}") != "$dev" ]] || return 4
+  MOUNTED=$(mktemp -d /run/arch-setups-windows-esp.XXXXXX)
+  mount -t vfat -o ro,nosuid,nodev,noexec -- "$dev" "$MOUNTED" || die "could not mount Windows' ESP $dev read-only"
+  SRC_ROOT=$MOUNTED
+}
+
+mirror_state() {
+  local dst=$1
+  if [[ -f $dst/$MARKER && ! -L $dst ]]; then echo ours
+  elif [[ -e $dst || -L $dst ]]; then echo foreign
+  else echo absent; fi
+}
+
+# Omarchy stops refreshing \EFI\BOOT\BOOTX64.EFI once \EFI\Microsoft is on its
+# ESP, because there it would normally be Windows' fallback. Here the folder is
+# only this mirror, and the firmware may boot through that fallback, so keep it
+# identical to the systemd-boot Omarchy publishes. Never touch a fallback that
+# is not systemd-boot.
+sync_fallback() {
+  local esp=$1 fb loader
+  fb=$esp/EFI/BOOT/BOOTX64.EFI
+  loader=$esp/EFI/systemd/systemd-bootx64.efi
+  [[ $(mirror_state "$esp/EFI/Microsoft") == ours ]] || return 0
+  [[ -f $fb && ! -L $fb && -f $loader ]] || return 0
+  grep -qa 'systemd-boot' "$fb" || return 0
+  cmp -s -- "$loader" "$fb" && return 0
+  cp -- "$loader" "$fb.new"
+  sync "$fb.new"
+  mv -f -- "$fb.new" "$fb"
+  sync "$(dirname -- "$fb")"
+  say "Refreshed the firmware fallback loader from Omarchy's systemd-boot."
+}
+
+# Let Omarchy show or hide the boot menu for the Windows entry it now sees.
+omarchy_windows() {
+  if command -v "$OMARCHY_BOOT_SYNC" >/dev/null 2>&1; then
+    "$OMARCHY_BOOT_SYNC" windows || say "omarchy-boot-sync windows failed; the menu timeout is unchanged."
+  fi
+}
+
+cmd_sync() {
+  local esp src dst stage old need free status=0
+  esp=$(esp_path)
+  dst=$esp/EFI/Microsoft
+  [[ $(mirror_state "$dst") != foreign ]] ||
+    die "$dst exists and is not this mirror (Windows installed on this ESP?); refusing to replace it"
+  windows_root "$esp" || status=$?
+  case $status in
+    0) ;;
+    3) say "Windows' ESP is not connected; keeping the existing mirror."; sync_fallback "$esp"; return 0 ;;
+    4) say "systemd-boot already starts from Windows' ESP; no mirror needed."; return 0 ;;
+    *) exit "$status" ;;
+  esac
+  src=$SRC_ROOT/EFI/Microsoft
+  [[ -f $src/Boot/bootmgfw.efi ]] || die "no Windows Boot Manager on Windows' ESP"
+
+  if [[ $(mirror_state "$dst") == ours ]] && diff -rq --exclude="$MARKER" -- "$src" "$dst" >/dev/null 2>&1; then
+    say "Windows boot mirror is current."
+  else
+    stage=$esp/EFI/.arch-setups-microsoft.new
+    old=$esp/EFI/.arch-setups-microsoft.old
+    rm -rf -- "$stage" "$old"
+    need=$(( $(du -sb -- "$src" | cut -f1) + 8 * 1024 * 1024 ))
+    free=$(df --output=avail -B1 -- "$esp/EFI" | tail -n 1)
+    ((free > need)) || die "the ESP has $((free / 1048576)) MB free; the mirror needs $((need / 1048576)) MB"
+    cp -r --preserve=timestamps -- "$src" "$stage"
+    printf 'Copy of \\EFI\\Microsoft from the Windows ESP, kept by arch-setups.\nDo not edit; see docs/dual-boot.md.\n' >"$stage/$MARKER"
+    sync -f "$stage/$MARKER"
+    [[ ! -e $dst ]] || mv -- "$dst" "$old"
+    mv -- "$stage" "$dst"
+    rm -rf -- "$old"
+    sync -f "$dst/$MARKER"
+    say "Mirrored Windows Boot Manager to $dst."
+  fi
+  sync_fallback "$esp"
+  omarchy_windows
+}
+
+cmd_remove() {
+  local esp dst
+  esp=$(esp_path)
+  dst=$esp/EFI/Microsoft
+  case $(mirror_state "$dst") in
+    ours)
+      rm -rf -- "$dst" "$esp/EFI/.arch-setups-microsoft.new" "$esp/EFI/.arch-setups-microsoft.old"
+      sync -f "$esp/EFI" 2>/dev/null || true
+      say "Removed the Windows boot mirror from $dst."
+      omarchy_windows ;;
+    foreign) say "Leaving $dst alone: it is not this mirror." ;;
+    absent) say "No Windows boot mirror to remove." ;;
+  esac
+}
+
+cmd_status() {
+  local esp fb loader fallback
+  esp=$(esp_path)
+  fb=$esp/EFI/BOOT/BOOTX64.EFI
+  loader=$esp/EFI/systemd/systemd-bootx64.efi
+  if [[ ! -f $fb ]]; then fallback=absent
+  elif ! grep -qa 'systemd-boot' "$fb"; then fallback=foreign
+  elif cmp -s -- "$loader" "$fb"; then fallback=current
+  else fallback=stale; fi
+  printf 'mirror   %s\nfallback %s\n' "$(mirror_state "$esp/EFI/Microsoft")" "$fallback"
+}
+
+case ${1:-} in
+  sync|fallback|remove) ;;
+  status) cmd_status; exit 0 ;;
+  *) die "usage: arch-setups-windows-boot-mirror sync|fallback|remove|status" ;;
+esac
+mkdir -p -- "$(dirname -- "$LOCK")"
+exec 9>"$LOCK"
+flock -w 60 9 || die "another run holds $LOCK"
+case $1 in
+  sync) cmd_sync ;;
+  fallback) sync_fallback "$(esp_path)" ;;
+  remove) cmd_remove ;;
+esac

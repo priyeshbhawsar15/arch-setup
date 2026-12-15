@@ -1,0 +1,43 @@
+#!/bin/bash
+# Reboot once into Windows through systemd-boot's Windows entry. The boot after
+# that returns to the default (Omarchy). Installed by
+# install-windows-dual-boot.sh as /usr/local/bin/reboot-to-windows.
+#   --check  exit 0 only when systemd-boot reported a Windows entry this boot
+set -euo pipefail
+
+ENTRY=auto-windows
+LOGIND=(org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager)
+
+has_entry() {
+  local entries
+  entries=$(busctl get-property "${LOGIND[@]}" BootLoaderEntries 2>/dev/null) || return 1
+  [[ $entries == *"\"$ENTRY\""* ]]
+}
+
+fail() {
+  printf 'reboot-to-windows: %s\n' "$1" >&2
+  if command -v omarchy-notification-send >/dev/null 2>&1; then
+    omarchy-notification-send -u critical "Reboot to Windows" "$1" || true
+  fi
+  exit 1
+}
+
+case ${1:-} in
+  --check) has_entry; exit ;;
+  '') ;;
+  *) printf 'Usage: reboot-to-windows [--check]\n' >&2; exit 2 ;;
+esac
+
+has_entry || fail "systemd-boot has no Windows entry this boot. Run install-windows-dual-boot.sh and reboot once."
+# logind (polkit: allowed for the active local session) sets systemd-boot's
+# one-shot entry; it applies to the next boot only.
+busctl call "${LOGIND[@]}" SetRebootToBootLoaderEntry s "$ENTRY" ||
+  fail "logind refused to select Windows for the next boot."
+if command -v omarchy-system >/dev/null 2>&1; then
+  omarchy-system reboot && exit 0
+else
+  systemctl reboot && exit 0
+fi
+# The reboot did not happen: do not leave Windows armed for a later one.
+busctl call "${LOGIND[@]}" SetRebootToBootLoaderEntry s "" || true
+exit 1
