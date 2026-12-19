@@ -176,6 +176,19 @@ remove_plugin_helper() {
   if [[ -L "$link" && "$(readlink "$link")" == "$executable" ]]; then rm -- "$link"; fi
 }
 
+# Restart the Omarchy shell and wait until it answers IPC again, so the next
+# installer in a run does not talk to a shell that is still starting.
+restart_shell_and_wait() {
+  local attempt
+  omarchy restart shell
+  for (( attempt = 0; attempt < 100; attempt++ )); do
+    omarchy-shell shell rescanPlugins >/dev/null 2>&1 && return 0
+    sleep 0.2
+  done
+  log "The Omarchy shell did not answer after a restart." >&2
+  return 1
+}
+
 # Frosted glass behind a transparent desktop widget: one Hyprland layer rule in
 # a Quattro toggle file named for the widget, written with the widget and
 # removed when it is disabled. Hyprland reloads only when the file changes.

@@ -34,9 +34,31 @@ System Metrics, Weather, Immich Photo Frame, Obsidian Tasks, and AI Quota now ow
 
 ## Glass desktop widgets
 
-The AI Quota, Obsidian Tasks and Home Assistant widgets share one look, after the Omalauncher widget kit kept as reference in `docs/omalauncher-widget-kit/` but made transparent: the card is the Aether background at 46% alpha with a faint foreground hairline, the desktop shows through it blurred, and text is about 1.2× the bar's size. Each plugin carries the same `Glass.qml` token file, so every colour follows the live Aether palette.
+All six desktop widgets (AI Quota, Weather, System, Immich Photo Frame, Home Assistant, Obsidian Tasks) share one look, after the Omalauncher widget kit kept as reference in `docs/omalauncher-widget-kit/` but made transparent. Each plugin carries an identical `Glass.qml` token file, so every colour follows the live Aether palette:
+
+- **Surface:** the card is the Aether background at 58% alpha with a 1px foreground hairline at 12% and 24px corners; inner panels are foreground at 6% with 16px corners. The desktop shows through blurred.
+- **Type:** body text about 1.2× the bar's size, titles 1.45×, hero numbers 2.6×. Secondary text is foreground at 72%, so captions stay readable over bright wallpapers. All text is plain text, never markup.
+- **Header:** every card starts the same way: a 34px accent badge, a bold title, a one-line status, then the card's own actions, Auto-Hide and Pin as 30px round buttons with tooltips.
+- **State colour:** the accent for normal readings; Omarchy's warning colour from 90% usage, 90°C, or 10% quota left; the urgent colour when a quota is exhausted.
+- **Motion:** the 320ms edge slide and handle fade run through `Style.duration`, so `omarchy toggle animations` turns them off. Home Assistant reveals instantly by request.
+
+The Immich frame keeps its tilted Polaroid paper as a deliberate art object; only its controls, edge strip and placement follow the system.
 
 The blur is a Hyprland layer rule, not part of the plugin. Each widget's installer writes one Quattro toggle file, `~/.local/state/omarchy/toggles/hypr/widget-glass-<widget>.lua`, holding `hl.layer_rule({ match = { namespace = "^<layer namespace>$" }, blur = true, ignore_alpha = 0.2 })` for that widget's layer, and reloads Hyprland only when the file changes. `--disable` and `--remove` delete the file again. It relies on decoration blur being enabled, which Omarchy's defaults do. Without the rule the widgets still work; they are simply see-through without frosting.
+
+## Side-monitor widget grid
+
+DP-4 (the right-hand portrait display, 1080×1920) holds two columns of 390px cards, flush with its edges behind a 16px gutter, with exact 16px gaps between cards. The left column holds things to glance at, the right column things to act on. Each plugin sets its own top in plain pixels, so the grid does not drift with Omarchy's spacing scale:
+
+| Column | Widget | Top (y) | Notes |
+| --- | --- | --- | --- |
+| Left | Immich Photo Frame | 45 | Window top; the tape meets y 56 and the paper is centred on the card column |
+| Left | Weather | 562 | Below the frame's shadow; 163px tall |
+| Left | System | 741 | 16px below Weather |
+| Right | AI Quota | 56 | `topMargin` in `omniroute-quota.json` |
+| Right | Home Assistant | 639 | 16px below AI Quota; a numeric `topMargin` overrides |
+
+Both columns start at y 56, just under the bar. Left-column widgets auto-hide into the left edge and right-column ones into the right. A card whose height changes must move the cards below it in their own repositories. Obsidian Tasks has DP-5 (the left portrait display) to itself, anchored bottom-left behind the same 16px gutter.
 
 ## OWE span groups (`owe-span`)
 
@@ -357,12 +379,12 @@ Provides a Google Calendar integration and clock/date bar widget in the center s
 - **Type:** Original plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git`
-- **Pinned commit:** `24dbf6ea88253356a5422387ee8768fcadc964bc`
+- **Pinned commit:** `9f99d8c1a2c48cc1176c3fb7e99db10893df5db0`
 - **Local modifications:** None. The plugin repository maintains the Omarchy collector adapter, the Claude Code fallback, the glass ring-card layout, the edge-docked collapse fix and the hotplug window lifecycle.
 
 ### Behavior and controls
 
-Provides a live AI plan limits desktop HUD at the top of the right-hand widget column on portrait display `DP-4`, above Weather and Home Assistant. These three use fixed offsets, so changing one card's height means updating the margins below it in their own repositories.
+Provides a live AI plan limits desktop HUD at the top of the right-hand column of the [side-monitor widget grid](#side-monitor-widget-grid) on `DP-4`, above Home Assistant.
 
 The numbers come from Omarchy's own agent usage collectors, the commands its built-in agents panel reads, run with `--limits-only`:
 
@@ -393,23 +415,23 @@ The numbers come from Omarchy's own agent usage collectors, the commands its bui
 - **Type:** Original plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-system-metrics.git`
-- **Pinned commit:** `6e5e99225564d0432c3c0b672da80481b4797d57`
+- **Pinned commit:** `5c7cbf3839eeadec8812b4a28a00f89a935c8d08`
 - **Local modifications:** The original plugin now supports a reloadable `targetScreen` setting instead of a hardcoded DP-4 target; its source remains in the separate repository. The edge-docked collapse fix is maintained in the plugin repository.
 
 ### Behavior and controls
 
-Provides a real-time hardware telemetry HUD on the left side of portrait monitor `DP-4`, directly below the Immich Photo Frame. Displays:
+A glass card titled "System" at the foot of the left column of the [side-monitor widget grid](#side-monitor-widget-grid) on `DP-4`, 16px below Weather (see [Glass desktop widgets](#glass-desktop-widgets)). Displays:
 
-- **Circular Progress Rings**: Side-by-side circular donut meters for System RAM (Cyan) and GPU VRAM (Purple), showing used/total GB and percentage occupied.
-- **Real-time CPU Metrics & Graph**: CPU utilization percentage, CPU temperature in °C, and a 20-point rolling area graph (Emerald).
-- **Real-time GPU Metrics & Graph**: AMD GPU utilization percentage, GPU temperature in °C, and a 20-point rolling area graph (Amber).
-- **Real-time Network Throughput & Graph**: Download/Upload speeds in KB/s / MB/s and network traffic activity graph (Sky Blue).
+- **Memory rings:** memory and graphics memory as rings in the AI quota cards' style, with the share used inside and used / total beneath.
+- **CPU, GPU and network rows:** usage and temperature (or download and upload) beside each label, over a rolling sparkline.
+- **Warnings:** usage at or above 90% turns a ring or sparkline to the warning colour; a temperature at or above 90°C turns its value to the warning colour.
 
 - **CLI helper:** `system-metrics-collector {once|daemon}`.
 - **Controls:** Pin overlays the card above apps; Auto-Hide slides it into the left display edge with the shared vertical accent handle. Both preferences persist in `~/.local/state/omarchy/system-metrics/settings.json`.
+- **Blur:** `~/.local/state/omarchy/toggles/hypr/widget-glass-system-metrics.lua` for the `omarchy-system-metrics-hud` layer.
 - **Toggle visibility:** `omarchy-shell shell toggle priyesh.system-metrics`.
-- **Install or re-enable:** `./install-system-metrics.sh` — installs the pinned checkout and enables the plugin in Omarchy shell.
-- **Disable:** `./install-system-metrics.sh --disable` — disables the plugin and hides the HUD.
+- **Install or re-enable:** `./install-system-metrics.sh` — installs the pinned checkout, writes the blur rule and enables the plugin in Omarchy shell.
+- **Disable:** `./install-system-metrics.sh --disable` — disables the plugin, hides the HUD and removes its blur rule.
 - **Remove:** `./install-system-metrics.sh --remove` — archives configuration and state under `~/.local/state/arch-setups/backups/system-metrics-remove-<timestamp>/`, then disables and removes the plugin.
 
 **Monitor configuration:** `~/.config/omarchy/system-metrics.json` contains `targetScreen`; the standalone installer and managed monitor policy create/update it for `widgetTargets`. Connect the configured widget display when installing/re-enabling. A pin update restarts the shell once to clear cached QML; unchanged installation does not restart. Configuration changes reload without a shell restart. If the selected display is absent, the existing second-screen/first-screen fallback applies. Removal backs up this file along with existing state. Screen-selection tests in the plugin repository run with `node tests/screen-target.test.cjs`. For updates, review and test changes in the separate repository, publish them, then update this setup’s exact pin and documentation; do not follow a branch tip.
@@ -420,24 +442,25 @@ Provides a real-time hardware telemetry HUD on the left side of portrait monitor
 - **Type:** Original plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-weather-widget.git`
-- **Pinned commit:** `79e2550348dd32da306358524a51daeb34142324`
+- **Pinned commit:** `41cfdc3533d8719c51b65647c0e187b5d8cf50c8`
 - **Local modifications:** None.
 
 ### Behavior and controls
 
-Provides a desktop weather card widget on portrait monitor `DP-4` (positioned directly below the AI Quota HUD). Displays:
+A glass weather card in the left column of the [side-monitor widget grid](#side-monitor-widget-grid) on `DP-4`, between the photo frame and System (see [Glass desktop widgets](#glass-desktop-widgets)). Displays:
 
-- **Large Weather Outline Icon**: Dynamic high-contrast weather condition icon (cloud with rain drops, sun rays, fog, snow, thunderstorm).
-- **Thermometer Gauge**: Custom QML canvas glass thermometer showing an inner mercury fill height proportional to temperature with right-side tick marks.
-- **Temperature & Location Subtitle**: Large bold temperature readout (`23°`), location name, condition text, and humidity percentage.
-- **3-Hour Forecast Row**: 3 columns displaying upcoming 3-hour forecast intervals (`+3h`, `+6h`, `+9h`), mini weather condition icons, and forecast temperatures.
+- **Header:** the place, then the condition, humidity (󰖎) and wind (󰖝) on one line.
+- **Now:** the temperature large beside a Material weather glyph for the condition (clear, partly cloudy, cloudy, fog, rain, snow, thunderstorm).
+- **Next:** three tiles for the readings three, six and nine hours ahead.
+- **Honest failures:** a failed check keeps the last real reading, marked "last known", or shows "Weather unavailable" when there is none. It never shows invented weather.
 
 - **Configuration:** `~/.config/omarchy/weather-widget.json`. Respects Omarchy's location settings in `~/.local/state/omarchy/settings/weather.json` or auto-detects city coordinates via Open-Meteo API.
 - **CLI helper:** `weather-widget {refresh|status|config}`.
-- **Controls:** Header Auto-Hide (`󰘖` / `󱊒`) and Pin (`󰐃` / `󰤱`) buttons slide the card into the right edge or move it above applications; settings persist in `~/.local/state/omarchy/weather-widget/settings.json`. The collapsed card leaves the same edge target and vertical accent handle as the task widget.
+- **Controls:** Header Auto-Hide (`󰘖` / `󱊒`) and Pin (`󰐃` / `󰤱`) buttons slide the card into the left edge or move it above applications; settings persist in `~/.local/state/omarchy/weather-widget/settings.json`. The collapsed card leaves the same edge target and vertical accent handle as the task widget. Its position is fixed by the grid; the legacy `position` and `topMargin` keys in its configuration are ignored.
+- **Blur:** `~/.local/state/omarchy/toggles/hypr/widget-glass-weather-widget.lua` for the `omarchy-weather-widget` layer.
 - **Toggle visibility:** `omarchy-shell shell toggle priyesh.weather-widget`.
-- **Install or re-enable:** `./install-weather-widget.sh` — installs the pinned checkout and enables the plugin in Omarchy shell.
-- **Disable:** `./install-weather-widget.sh --disable` — disables the plugin and hides the HUD.
+- **Install or re-enable:** `./install-weather-widget.sh` — installs the pinned checkout, writes the blur rule and enables the plugin in Omarchy shell.
+- **Disable:** `./install-weather-widget.sh --disable` — disables the plugin, hides the HUD and removes its blur rule.
 - **Remove:** `./install-weather-widget.sh --remove` — archives configuration and state under `~/.local/state/arch-setups/backups/weather-widget-remove-<timestamp>/`, then disables and removes the plugin.
 
 ## Immich Photo Frame
@@ -446,21 +469,22 @@ Provides a desktop weather card widget on portrait monitor `DP-4` (positioned di
 - **Type:** Original private plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-immich-photo-frame.git` (private)
-- **Pinned commit:** `6221323be37f96bd17b18f0875bb062f9fbe66d3`
+- **Pinned commit:** `1c7342155ae152daf0b6743adf1d24a3b10a3f10`
 - **Local modifications:** None.
 
 ### Behavior and controls
 
-Provides a desktop-only Polaroid-style photo frame on `DP-4`, modeled after the supplied framed-photo reference. The photo fills a cropped image well inside a lightly tilted paper frame, has a theme-aware paper/tape/shadow treatment, and keeps the decorative layer behind application windows. Its caption prints the capture date followed by the photo's saved city, region, and country.
+Provides a desktop-only Polaroid-style photo frame heading the left column of the [side-monitor widget grid](#side-monitor-widget-grid) on `DP-4`, centred on the card column with its tape level with the right column's top. It is modeled after the supplied framed-photo reference. The photo fills a cropped image well inside a lightly tilted paper frame, has a theme-aware paper/tape/shadow treatment, and keeps the decorative layer behind application windows. Its caption prints the capture date followed by the photo's saved city, region, and country.
 
 - **Source:** Follows every page of the configured Immich metadata-search API and selects uniformly from all non-archived images, rather than sampling only the API's first result page or favoring geotagged photos. A persistent shuffle-cycle history guarantees every currently available image is selected once in random order before any repeats; a new cycle cannot immediately repeat the current image. It downloads only the selected asset's preview thumbnail and never stores the API key, originals, or library metadata in this repository.
 - **Rotation:** Selects a photo at shell startup, then hourly. Click the frame to select another photo from the same no-repeat random cycle immediately.
 - **Configuration:** `~/.config/omarchy/immich-photo-frame.json`, mode `0600`. It contains the Immich base URL, API key, and target output. The source key is local-only and is backed up only as part of this feature's explicit removal archive.
 - **Cached state:** `~/.local/state/omarchy/immich-photo-frame/` holds the current preview, minimal display state, and `selection-history.json` containing only asset IDs used by the no-repeat cycle, all with mode `0600`.
 - **CLI helper:** `immich-photo-frame {refresh|status}`.
-- **Controls:** Click the photo or run `immich-photo-frame refresh` to fetch a new image. Buttons in its top-right photo corner enable Auto-Hide (`󰘖` / `󱊒`) and Pin (`󰐃` / `󰤱`). Collapsing slides the frame into the left edge, leaving a rounded, theme-aware edge rail and the shared vertical accent handle; the frame stays revealed while the pointer is over any part of it, including the photo and controls, and collapses after the pointer leaves. Preferences persist in `~/.local/state/omarchy/immich-photo-frame/settings.json`. Disable or re-enable with its installer.
-- **Install or re-enable:** `./install-immich-photo-frame.sh` installs the exact pinned private checkout and enables the widget.
-- **Disable:** `./install-immich-photo-frame.sh --disable` disables only the frame.
+- **Controls:** Click the photo or run `immich-photo-frame refresh` to fetch a new image. The shared round glass Auto-Hide (`󰘖` / `󱊒`) and Pin (`󰐃` / `󰤱`) buttons sit in its top-right photo corner on a solid pill, readable over bright photos. Collapsing slides the frame into the left edge, leaving a glass edge rail and the shared vertical accent handle; the frame stays revealed while the pointer is over any part of it, including the photo and controls, and collapses after the pointer leaves. Preferences persist in `~/.local/state/omarchy/immich-photo-frame/settings.json`. Disable or re-enable with its installer.
+- **Blur:** `~/.local/state/omarchy/toggles/hypr/widget-glass-immich-photo-frame.lua` for the `immich-photo-frame` layer (it frosts only the collapsed edge rail; the paper is opaque).
+- **Install or re-enable:** `./install-immich-photo-frame.sh` installs the exact pinned private checkout, writes the blur rule and enables the widget. A changed pin restarts the shell once so the new QML loads.
+- **Disable:** `./install-immich-photo-frame.sh --disable` disables only the frame and removes its blur rule.
 - **Remove:** `./install-immich-photo-frame.sh --remove` archives the local configuration and cache under `~/.local/state/arch-setups/backups/immich-photo-frame-remove-<timestamp>/`, then disables and removes the plugin.
 
 ## Obsidian Tasks Widget
@@ -469,12 +493,12 @@ Provides a desktop-only Polaroid-style photo frame on `DP-4`, modeled after the 
 - **Type:** Original private plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-obsidian-tasks.git` (private)
-- **Pinned commit:** `4a10cc70ceea646f145fcdde6ce57789ea917740`
+- **Pinned commit:** `c3e2eee10508d4f105499e65d5c002342a40f276`
 - **Local modifications:** None.
 
 ### Behavior and controls
 
-Provides a desktop list of the active tasks represented by `00 Home/Tasks.md`, anchored to the bottom-left of its target output (the `side_left` display, DP-5 today; the plugin's own default is DP-6). It is a glass card (see [Glass desktop widgets](#glass-desktop-widgets)) that grows with its tasks up to the window height and scrolls past that. Clicking a task opens the note it lives in; the header's open button opens the dashboard. Links are built by the helper and checked against `obsidian://open?vault=…&file=…` before they are opened.
+Provides a desktop list of the active tasks represented by `00 Home/Tasks.md`, anchored to the bottom-left of its target output (the `side_left` display, DP-5 today; the plugin's own default is DP-6). It is a glass card (see [Glass desktop widgets](#glass-desktop-widgets)) with the grid's 16px edge and bottom gutter that grows with its tasks up to the window height and scrolls past that. Clicking a task opens the note it lives in; the header's open button opens the dashboard. Links are built by the helper and checked against `obsidian://open?vault=…&file=…` before they are opened.
 
 - **Header:** open and due counts, then open-dashboard, Auto-Hide and Pin buttons.
 - **Area filters:** chips for **All** and each area that has open tasks (Inbox, Personal, Projects, Homelab, Work), each with its count. They wrap onto a second line rather than overflowing.
@@ -505,10 +529,10 @@ Shibumi Bar monitors `~/.local/state/omarchy/toggles/` (`bar-autohide` and `bar-
 - **Plugin ID:** `priyesh.home-assistant`; original private plugin in its own repository.
 - **Original upstream:** Not applicable; original implementation.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-home-assistant.git` (private).
-- **Pinned commit:** `78dbd1e2c7739ce40777a6901925de9bf924b483`.
+- **Pinned commit:** `85cc7885785f35d656f6f8d8084d6b0cf9ce68fa`.
 - **Modifications:** None outside the maintained original source repository.
 
-A glass room card on **DP-4**, directly below Weather at the right edge (see [Glass desktop widgets](#glass-desktop-widgets)), with two views chosen in its header:
+A glass room card on **DP-4**, in the right column of the [side-monitor widget grid](#side-monitor-widget-grid) 16px below AI Quota (see [Glass desktop widgets](#glass-desktop-widgets)), with two views chosen in its header:
 
 - **Controls:** a comfort strip (room temperature, humidity, a Warm/Cool/Humid/Dry/Mild chip and outdoor HA weather), a three-column grid of device keys (Tube, Top 1, Top 2, Fan, AC and Mood), and Mood Lighting and Focus Mode scene chips. A key fills with colour while on (Mood with the strips' own colour), shows a status disk while its call is pending (… then ✓ or ✕), and opens its sheet on right-click or a 450ms hold.
 - **3D room:** the same card with a Qt Quick 3D model of the room above the comfort strip, built from the Bedroom face in the kit's reference listing. Lights, fan, AC and the Monitor/Bed/Window WLED strips follow live state: strip colour and level, a spinning fan, a swinging AC flap, ceiling and tube glow. Drag to turn and tilt, scroll to zoom, click a device to toggle it, right-click a strip to open Mood; walls facing the camera fade out. Without `qt6-quick3d` this view shows a notice and the controls view still works.
@@ -519,7 +543,7 @@ Device actions run one at a time in order; a newer value for the same entity and
 
 **Removed controls:** Good Night and Leave Home have been removed from default and current local configuration, and are filtered from legacy scene mappings. Mood Lighting and Focus Mode remain. **Intentional limitation:** Monitor (`light.window`) is unavailable in HA; no direct WLED bypass is used. Repair its HA integration separately; no substitute device actions are invented.
 
-- **Configuration:** `~/.config/omarchy/home-assistant.json`, seeded only if absent, holds `baseUrl`, `tokenFile`, output/top margin and entity mappings. New setup seeds a blank URL and empty entity choices before the backend runs, avoiding its historical personal defaults. Local `--settings` supports those fields and climate/sensor/weather/switch/scene/light mappings; optional `roomName` titles the card and an optional `room` object maps a 3D role (`top1`, `top2`, `tube`, `fan`, `bed`, `desk`, `window`) to an entity when name matching is not enough; the token remains a file reference, not an inline secret. `targetScreen: "DP-4"`, `topMargin: null` computes placement from Weather's managed top (`Style.space(900)`), 165px height and `Style.space(14)` gap; a numeric margin remains an explicit override. The existing local configuration was backed up before moving it from DP-6. Re-enable after changing mappings. Personal configuration is local-only.
+- **Configuration:** `~/.config/omarchy/home-assistant.json`, seeded only if absent, holds `baseUrl`, `tokenFile`, output/top margin and entity mappings. New setup seeds a blank URL and empty entity choices before the backend runs, avoiding its historical personal defaults. Local `--settings` supports those fields and climate/sensor/weather/switch/scene/light mappings; optional `roomName` titles the card and an optional `room` object maps a 3D role (`top1`, `top2`, `tube`, `fan`, `bed`, `desk`, `window`) to an entity when name matching is not enough; the token remains a file reference, not an inline secret. `targetScreen: "DP-4"`, `topMargin: null` places it at y 639 in the widget grid, 16px below AI Quota; a numeric margin remains an explicit override. The existing local configuration was backed up before moving it from DP-6. Re-enable after changing mappings. Personal configuration is local-only.
 - **Credentials:** existing `~/.config/omarchy/hass/token`, mode `0600`. Python reads it without putting the token into QML, process arguments, logs or cached state. HTTPS certificates are verified and redirects rejected. The token is never published or removed by this installer.
 - **Transport:** REST states and domain/service calls plus authenticated WebSocket state-change events with reconnect. Stale/offline readings remain labelled disconnected and controls disabled. Actions are not replayed after connection loss. Only configured entities and supported values can be submitted.
 - **Controls:** persistent Pin (`󰐃` / `󰤱`) selects Overlay versus default Bottom; Auto-Hide (`󰘖` / `󱊒`) defaults on and is enabled for this deployment; it hides/reveals the full card instantly at the right edge using the 14px mask, 6×80px accent handle and 700ms departure delay. The standard slide/fade animation is deliberately omitted per this user's explicit request. An open sheet holds the card revealed. Preferences and selected telemetry reside in `~/.local/state/omarchy/home-assistant/` (user-only files). Aether tokens theme the controls dynamically. Screen-keyed Variants show nothing when DP-4 is absent, rather than falling back onto excluded outputs.

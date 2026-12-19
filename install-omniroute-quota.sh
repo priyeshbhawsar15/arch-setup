@@ -11,7 +11,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.omniroute-quota"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git"
-plugin_commit="24dbf6ea88253356a5422387ee8768fcadc964bc"
+plugin_commit="9f99d8c1a2c48cc1176c3fb7e99db10893df5db0"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 config_file="$HOME/.config/omarchy/omniroute-quota.json"
 
@@ -133,6 +133,6 @@ fi
 enable_plugin
 if [[ "$checkout_changed" == true ]]; then
   # An existing QML service can retain its old component after a pin update.
-  omarchy restart shell
+  restart_shell_and_wait
 fi
 log "Installed and activated AI Quota at $plugin_commit."

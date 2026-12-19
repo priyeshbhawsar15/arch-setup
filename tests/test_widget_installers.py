@@ -120,6 +120,17 @@ class WidgetInstallerTest(unittest.TestCase):
         self.assert_glass_follows_widget('install-obsidian-tasks-widget.sh', 'obsidian-tasks', 'obsidian-tasks-widget',
                                          'obsidian-tasks', 'obsidian-tasks-widget')
 
+    def test_weather_glass_follows_widget(self):
+        self.assert_glass_follows_widget('install-weather-widget.sh', 'weather-widget', 'weather-widget',
+                                         'weather-widget', 'omarchy-weather-widget')
+
+    def test_photo_frame_glass_follows_widget(self):
+        self.assert_glass_follows_widget('install-immich-photo-frame.sh', 'immich-photo-frame', 'immich-photo-frame',
+                                         'immich-photo-frame', 'immich-photo-frame')
+
+    def test_photo_frame_pin_update_restarts_shell_once(self):
+        self.assert_pin_update_restarts_shell('install-immich-photo-frame.sh', 'immich-photo-frame', 'immich-photo-frame')
+
     def test_weather_pin_update_restarts_shell_once(self):
         self.assert_pin_update_restarts_shell('install-weather-widget.sh', 'weather-widget', 'weather-widget')
 

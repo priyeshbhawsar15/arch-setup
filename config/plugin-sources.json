@@ -9,10 +9,10 @@
   "install-lock-explorer.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-lock-explorer.git", "pin": "492928d178a4e35e975cd4be5c17675383559b0a"},
   "install-omaland.sh": {"source": "https://github.com/priyeshbhawsar15/omaland.git", "pin": "853f340b33538dd12f3c68606e3cbb9d629b10e6"},
   "install-calendar.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-calendar.git", "pin": "d4d452d4fb801461bc517187ab0d551460c9b460"},
-  "install-omniroute-quota.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git", "pin": "24dbf6ea88253356a5422387ee8768fcadc964bc"},
-  "install-system-metrics.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-system-metrics.git", "pin": "6e5e99225564d0432c3c0b672da80481b4797d57"},
-  "install-weather-widget.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-weather-widget.git", "pin": "79e2550348dd32da306358524a51daeb34142324"},
-  "install-immich-photo-frame.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-immich-photo-frame.git", "pin": "6221323be37f96bd17b18f0875bb062f9fbe66d3"},
-  "install-obsidian-tasks-widget.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-obsidian-tasks.git", "pin": "4a10cc70ceea646f145fcdde6ce57789ea917740"},
-  "install-home-assistant.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-home-assistant.git", "pin": "78dbd1e2c7739ce40777a6901925de9bf924b483"}
+  "install-omniroute-quota.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git", "pin": "9f99d8c1a2c48cc1176c3fb7e99db10893df5db0"},
+  "install-system-metrics.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-system-metrics.git", "pin": "5c7cbf3839eeadec8812b4a28a00f89a935c8d08"},
+  "install-weather-widget.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-weather-widget.git", "pin": "41cfdc3533d8719c51b65647c0e187b5d8cf50c8"},
+  "install-immich-photo-frame.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-immich-photo-frame.git", "pin": "1c7342155ae152daf0b6743adf1d24a3b10a3f10"},
+  "install-obsidian-tasks-widget.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-obsidian-tasks.git", "pin": "c3e2eee10508d4f105499e65d5c002342a40f276"},
+  "install-home-assistant.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-home-assistant.git", "pin": "85cc7885785f35d656f6f8d8084d6b0cf9ce68fa"}
 }

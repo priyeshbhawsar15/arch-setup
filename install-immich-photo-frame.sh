@@ -10,7 +10,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.immich-photo-frame"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-immich-photo-frame.git"
-plugin_commit="6221323be37f96bd17b18f0875bb062f9fbe66d3"
+plugin_commit="1c7342155ae152daf0b6743adf1d24a3b10a3f10"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 config_file="$HOME/.config/omarchy/immich-photo-frame.json"
 
@@ -77,6 +77,7 @@ disable_plugin() {
     omarchy plugin disable "$plugin_id"
   fi
   remove_plugin_helper immich-photo-frame "$plugin_dir/bin/immich-photo-frame"
+  remove_widget_glass immich-photo-frame
   log "Immich Photo Frame is disabled."
 }
 
@@ -118,6 +119,7 @@ fi
 seed_configuration
 
 reconcile_plugin_helper immich-photo-frame "$plugin_dir/bin/immich-photo-frame"
+install_widget_glass immich-photo-frame immich-photo-frame install-immich-photo-frame.sh
 
 if plugin_is_enabled && [[ "$checkout_changed" == false ]]; then
   log "Immich Photo Frame is already installed."
@@ -129,4 +131,8 @@ if plugin_is_enabled; then
 fi
 
 enable_plugin
+if [[ "$checkout_changed" == true ]]; then
+  # An existing QML service can retain its old component after a pin update.
+  restart_shell_and_wait
+fi
 log "Installed and activated Immich Photo Frame at $plugin_commit."
