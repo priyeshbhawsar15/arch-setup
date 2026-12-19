@@ -10,7 +10,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.obsidian-tasks"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-obsidian-tasks.git"
-plugin_commit="c930f029ee43043163de2946b7c780c8f995353f"
+plugin_commit="4a10cc70ceea646f145fcdde6ce57789ea917740"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 config_file="$HOME/.config/omarchy/obsidian-tasks.json"
 
@@ -76,6 +76,7 @@ disable_plugin() {
     omarchy plugin disable "$plugin_id"
   fi
   remove_plugin_helper obsidian-tasks-widget "$plugin_dir/bin/obsidian-tasks-widget"
+  remove_widget_glass obsidian-tasks
   log "Obsidian Tasks widget is disabled."
 }
 
@@ -118,6 +119,7 @@ fi
 seed_configuration
 
 reconcile_plugin_helper obsidian-tasks-widget "$plugin_dir/bin/obsidian-tasks-widget"
+install_widget_glass obsidian-tasks obsidian-tasks-widget install-obsidian-tasks-widget.sh
 
 if plugin_is_enabled && [[ "$checkout_changed" == false ]]; then
   log "Obsidian Tasks widget is already installed."
@@ -129,4 +131,8 @@ if plugin_is_enabled; then
 fi
 
 enable_plugin
+if [[ "$checkout_changed" == true ]]; then
+  # An existing QML service can retain its old component after a pin update.
+  omarchy restart shell
+fi
 log "Installed and activated Obsidian Tasks widget at $plugin_commit."

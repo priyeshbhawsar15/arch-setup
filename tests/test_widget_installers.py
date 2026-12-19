@@ -22,13 +22,14 @@ class WidgetInstallerTest(unittest.TestCase):
             'omarchy': '#!/bin/bash\nprintf \'%s\\n\' "$*" >> "$OMARCHY_CALLS"\nif [[ "$1 $2" == "plugin list" ]]; then printf \'[{"id":"%s","enabled":true}]\\n\' "$TEST_PLUGIN_ID"; fi\n',
             'omarchy-shell': '#!/bin/bash\nexit 0\n',
             'obsidian': '#!/bin/bash\nexit 0\n',
+            'hyprctl': '#!/bin/bash\nprintf \'hyprctl %s\\n\' "$*" >> "$OMARCHY_CALLS"\n',
         }.items():
             target = self.bin / name
             target.write_text(body)
             target.chmod(0o755)
         self.env = {**os.environ, 'HOME': str(self.home), 'XDG_STATE_HOME': str(self.home / '.local/state'),
                     'PATH': str(self.bin) + ':' + os.environ['PATH'], 'PYTHONDONTWRITEBYTECODE': '1',
-                    'OMARCHY_CALLS': str(self.base / 'omarchy-calls')}
+                    'OMARCHY_CALLS': str(self.base / 'omarchy-calls'), 'HYPRLAND_INSTANCE_SIGNATURE': 'test'}
 
     def git(self, *args, cwd=None):
         return subprocess.check_output(['git', *args], cwd=cwd, text=True, stderr=subprocess.PIPE).strip()
@@ -51,7 +52,7 @@ class WidgetInstallerTest(unittest.TestCase):
         self.git('clone', '-q', str(upstream), str(target))
         return upstream, target, old
 
-    def run_installer(self, filename, feature, upstream, revision):
+    def run_installer(self, filename, feature, upstream, revision, *args):
         source = (ROOT / filename).read_text()
         lines = source.splitlines()
         lines = [('SCRIPT_DIR=' + shlex.quote(str(ROOT))) if line.startswith('SCRIPT_DIR=') else
@@ -60,7 +61,7 @@ class WidgetInstallerTest(unittest.TestCase):
                  for line in lines]
         script = self.base / filename
         script.write_text('\n'.join(lines) + '\n')
-        return subprocess.run(['bash', str(script)], capture_output=True, text=True,
+        return subprocess.run(['bash', str(script), *args], capture_output=True, text=True,
                               env={**self.env, 'TEST_PLUGIN_ID': 'priyesh.' + feature})
 
     def test_existing_weather_checkout_updates_without_undefined_stage(self):
@@ -90,6 +91,34 @@ class WidgetInstallerTest(unittest.TestCase):
 
     def test_quota_pin_update_restarts_shell_once(self):
         self.assert_pin_update_restarts_shell('install-omniroute-quota.sh', 'omniroute-quota', 'omniroute-quota')
+
+    def test_tasks_pin_update_restarts_shell_once(self):
+        self.assert_pin_update_restarts_shell('install-obsidian-tasks-widget.sh', 'obsidian-tasks', 'obsidian-tasks-widget')
+
+    def assert_glass_follows_widget(self, filename, feature, command, name, namespace):
+        upstream, _, revision = self.fixture(feature, command)
+        calls = Path(self.env['OMARCHY_CALLS'])
+        glass = self.home / '.local/state/omarchy/toggles/hypr' / ('widget-glass-' + name + '.lua')
+        result = self.run_installer(filename, feature, upstream, revision)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('namespace = "^' + namespace + '$" }, blur = true', glass.read_text())
+        self.assertEqual(calls.read_text().splitlines().count('hyprctl reload'), 1)
+        calls.unlink()
+        result = self.run_installer(filename, feature, upstream, revision)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('hyprctl reload', calls.read_text().splitlines())  # Unchanged rule, no reload.
+        result = self.run_installer(filename, feature, upstream, revision, '--disable')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(glass.exists())
+        self.assertIn('hyprctl reload', calls.read_text().splitlines())
+
+    def test_quota_glass_follows_widget(self):
+        self.assert_glass_follows_widget('install-omniroute-quota.sh', 'omniroute-quota', 'omniroute-quota',
+                                         'omniroute-quota', 'omniroute-quota-hud')
+
+    def test_tasks_glass_follows_widget(self):
+        self.assert_glass_follows_widget('install-obsidian-tasks-widget.sh', 'obsidian-tasks', 'obsidian-tasks-widget',
+                                         'obsidian-tasks', 'obsidian-tasks-widget')
 
     def test_weather_pin_update_restarts_shell_once(self):
         self.assert_pin_update_restarts_shell('install-weather-widget.sh', 'weather-widget', 'weather-widget')

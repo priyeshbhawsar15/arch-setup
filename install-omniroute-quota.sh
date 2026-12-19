@@ -11,7 +11,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.omniroute-quota"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git"
-plugin_commit="8bf836c04214dec8e845199cfc8fc194904860e8"
+plugin_commit="24dbf6ea88253356a5422387ee8768fcadc964bc"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 config_file="$HOME/.config/omarchy/omniroute-quota.json"
 
@@ -77,6 +77,7 @@ disable_plugin() {
     omarchy plugin disable "$plugin_id"
   fi
   remove_plugin_helper omniroute-quota "$plugin_dir/bin/omniroute-quota"
+  remove_widget_glass omniroute-quota
   log "AI Quota is disabled."
 }
 
@@ -118,6 +119,7 @@ fi
 seed_configuration
 
 reconcile_plugin_helper omniroute-quota "$plugin_dir/bin/omniroute-quota"
+install_widget_glass omniroute-quota omniroute-quota-hud install-omniroute-quota.sh
 
 if plugin_is_enabled && [[ "$checkout_changed" == false ]]; then
   log "AI Quota is already installed."
