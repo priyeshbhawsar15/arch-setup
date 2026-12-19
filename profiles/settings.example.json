@@ -1,8 +1,4 @@
 {
-  "omniroute-quota": {
-    "endpoint": "https://your-quota-server.example.net",
-    "tokenFile": "${HOME}/.config/secrets/omniroute-token"
-  },
   "immich-photo-frame": {
     "serverUrl": "https://your-photos-server.example.net",
     "apiKeyFile": "${HOME}/.config/secrets/immich-api-key"

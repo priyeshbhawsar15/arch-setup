@@ -9,7 +9,7 @@
   "install-lock-explorer.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-lock-explorer.git", "pin": "492928d178a4e35e975cd4be5c17675383559b0a"},
   "install-omaland.sh": {"source": "https://github.com/priyeshbhawsar15/omaland.git", "pin": "853f340b33538dd12f3c68606e3cbb9d629b10e6"},
   "install-calendar.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-calendar.git", "pin": "d4d452d4fb801461bc517187ab0d551460c9b460"},
-  "install-omniroute-quota.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git", "pin": "aa2d521df53415b5e06d1359447d8a2f512e0f5d"},
+  "install-omniroute-quota.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git", "pin": "8bf836c04214dec8e845199cfc8fc194904860e8"},
   "install-system-metrics.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-system-metrics.git", "pin": "6e5e99225564d0432c3c0b672da80481b4797d57"},
   "install-weather-widget.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-weather-widget.git", "pin": "79e2550348dd32da306358524a51daeb34142324"},
   "install-immich-photo-frame.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-immich-photo-frame.git", "pin": "6221323be37f96bd17b18f0875bb062f9fbe66d3"},

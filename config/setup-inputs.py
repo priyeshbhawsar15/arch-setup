@@ -14,16 +14,21 @@ from urllib.parse import urlsplit
 sys.dont_write_bytecode = True  # Including direct validate/plan invocations.
 ROOT = Path(__file__).resolve().parents[1]
 FIELDS = {
-    'omniroute-quota': {'endpoint', 'tokenFile'},
+    'omniroute-quota': set(),
     'immich-photo-frame': {'serverUrl', 'apiKeyFile'},
     'obsidian-tasks': {'vaultPath', 'vaultName', 'dashboardPath'},
     'home-assistant': {'baseUrl', 'tokenFile', 'climate', 'temperature', 'humidity', 'weather', 'switches', 'scenes', 'lights'},
 }
 DEFAULTS = {
-    'omniroute-quota': {'endpoint': '', 'token': '', 'refreshIntervalSeconds': 60},
+    'omniroute-quota': {'refreshIntervalSeconds': 120},
     'immich-photo-frame': {'serverUrl': '', 'apiKey': ''},
     'obsidian-tasks': {'vaultPath': '', 'vaultName': '', 'dashboardPath': '00 Home/Tasks.md'},
     'home-assistant': {'baseUrl': '', 'tokenFile': '${HOME}/.config/omarchy/hass/token', 'climate': '', 'temperature': '', 'humidity': '', 'weather': '', 'switches': {}, 'scenes': {}, 'lights': {}},
+}
+# Settings a widget no longer reads. They are dropped from local settings input
+# and from existing configuration, so a retired credential is not kept around.
+RETIRED = {
+    'omniroute-quota': {'endpoint', 'tokenFile', 'token'},  # Now reads Omarchy's usage collectors.
 }
 
 
@@ -44,6 +49,8 @@ def settings():
     if not isinstance(data, dict) or set(data) - set(FIELDS):
         raise ValueError('unknown widget setting name')
     for name, values in data.items():
+        if isinstance(values, dict):
+            values = data[name] = {key: value for key, value in values.items() if key not in RETIRED.get(name, ())}
         if not isinstance(values, dict) or set(values) - FIELDS[name]:
             raise ValueError('invalid/unknown settings for ' + name)
         for key, value in values.items():
@@ -96,6 +103,8 @@ def seed_widget(name):
         data = json.loads(original) if original is not None else {key: value.replace('${HOME}', str(Path.home())) if isinstance(value, str) else value for key, value in DEFAULTS[name].items()}
         if not isinstance(data, dict):
             raise ValueError('widget configuration must be an object')
+        for key in RETIRED.get(name, ()):
+            data.pop(key, None)
         for key, value in values.items():
             if key.endswith('File'):
                 source = module('secret_paths', ROOT / 'steam/gaming_profile.py').absolute(value, Path.home())

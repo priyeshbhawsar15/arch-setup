@@ -30,7 +30,7 @@ Shibumi's existing `hancore.shibumi.bluetooth` widget is enabled through its sup
 
 ## Desktop widget screen lifecycle
 
-System Metrics, Weather, Immich Photo Frame, Obsidian Tasks, and OmniRoute Quota now own their window instances through Quickshell `Variants`, keyed by the selected screen object. The published pins below include this source fix. The recorded display-sleep cycle removed and re-added DP-4/DP-6; Hyprland sends layer-shell `closed` on output removal, so the previous singleton windows remained closed even after their screen bindings changed. Screen-owned instances destroy the closed window and create a new one on the appropriate live output. The configured target and existing second-screen/first-screen fallback are preserved; zero screens produces no window. Pin, auto-hide, and data stay in the service/state rather than being reset on hotplug. No polling or forced shell restart is used. DP-4 and DP-6 disable/restore tests passed with the same shell PID; physical sleep/wake remains an interactive follow-up. Each plugin repository includes `HOTPLUG-TEST.md` with lifecycle regression steps. Normal enable/disable controls below remain unchanged.
+System Metrics, Weather, Immich Photo Frame, Obsidian Tasks, and AI Quota now own their window instances through Quickshell `Variants`, keyed by the selected screen object. The published pins below include this source fix. The recorded display-sleep cycle removed and re-added DP-4/DP-6; Hyprland sends layer-shell `closed` on output removal, so the previous singleton windows remained closed even after their screen bindings changed. Screen-owned instances destroy the closed window and create a new one on the appropriate live output. The configured target and existing second-screen/first-screen fallback are preserved; zero screens produces no window. Pin, auto-hide, and data stay in the service/state rather than being reset on hotplug. No polling or forced shell restart is used. DP-4 and DP-6 disable/restore tests passed with the same shell PID; physical sleep/wake remains an interactive follow-up. Each plugin repository includes `HOTPLUG-TEST.md` with lifecycle regression steps. Normal enable/disable controls below remain unchanged.
 
 ## OWE span groups (`owe-span`)
 
@@ -345,21 +345,34 @@ Provides a Google Calendar integration and clock/date bar widget in the center s
 - **Disable:** `./install-calendar.sh --disable` — disables the plugin in Omarchy shell and restores the stock Shibumi center clock.
 - **Remove:** `./install-calendar.sh --remove` — archives configuration and state under `~/.local/state/arch-setups/backups/calendar-remove-<timestamp>/`, then disables and removes the plugin.
 
-## OmniRoute Quota Monitor
+## AI Quota Monitor
 
-- **Plugin ID:** `priyesh.omniroute-quota`
+- **Plugin ID:** `priyesh.omniroute-quota` (the ID, repository, file names and CLI keep the original `omniroute-quota` spelling so existing installs, settings and state carry over; no OmniRoute server is used)
 - **Type:** Original plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git`
-- **Pinned commit:** `aa2d521df53415b5e06d1359447d8a2f512e0f5d`
-- **Local modifications:** None. The plugin repository maintains the official Provider Limits API parser, the Claude Code session/weekly limits, and the edge-docked collapse fix.
+- **Pinned commit:** `8bf836c04214dec8e845199cfc8fc194904860e8`
+- **Local modifications:** None. The plugin repository maintains the Omarchy collector adapter, the Claude Code fallback, the edge-docked collapse fix and the hotplug window lifecycle.
 
 ### Behavior and controls
 
-Provides a live AI provider quota and connection health desktop HUD at the top of the right-hand widget column on portrait display `DP-4`, above Weather and Home Assistant. These three use fixed offsets, so changing one card's height means updating the margins below it in their own repositories. It joins active connections from OmniRoute's `/api/providers` endpoint with official quota observations from `/api/usage/provider-limits`. Startup and manual refresh perform a live upstream quota sync; 30-second background reads reuse OmniRoute's provider-limit cache without repeatedly hitting provider APIs. The HUD displays Copilot premium-interaction capacity, Codex 5-hour and weekly capacity, Claude Code 5-hour session and weekly capacity, and the active Antigravity Pro account's Gemini capacity with reset intervals. Claude Code data comes from the active `claude` OAuth connection in OmniRoute; the weekly bar is the overall `weekly_all` window, not a model-scoped one. Missing telemetry is explicitly shown as unavailable instead of being inferred as 100% from the absence of a cooldown.
+Provides a live AI plan limits desktop HUD at the top of the right-hand widget column on portrait display `DP-4`, above Weather and Home Assistant. These three use fixed offsets, so changing one card's height means updating the margins below it in their own repositories.
 
-- **Configuration:** `~/.config/omarchy/omniroute-quota.json` (endpoint, token, refresh interval, position, dimensions). Fresh installs seed an empty endpoint/token; supply a local endpoint plus a private `tokenFile` through `--settings`, or configure locally before using the HUD. Existing configuration is preserved; credentials are not stored in this repository.
-- **CLI helper:** `omniroute-quota {refresh|status|config}`.
+The numbers come from Omarchy's own agent usage collectors, the commands its built-in agents panel reads, run with `--limits-only`:
+
+| Card | Omarchy collector | Shows |
+| --- | --- | --- |
+| GitHub Copilot | `omarchy-agent-usage-copilot` | Monthly premium allowance. Plans without one, such as Copilot Free, show as disabled. |
+| OpenAI Codex | `omarchy-agent-usage-codex` | 5-hour and weekly windows |
+| Claude Code | `omarchy-agent-usage-claude` | 5-hour session and all-models weekly windows |
+| Antigravity | `omarchy-agent-usage-agy` | Gemini 5-hour and weekly windows; the bar is the tightest one |
+
+- **Sign-ins and accounts:** each collector finds its agent's local sign-in (`claude`, `codex`, `gh`, `agy`), honours Omarchy's agent-account selection, caches the answer and reports rate limits, lapsed tokens and expired sign-ins. The plugin reads no credentials and calls no provider itself. A card whose agent is not signed in shows as disabled and is not counted in "signed-in providers". Numbers a collector kept past a failed check are marked "(last known)". Model-scoped windows never stand in for the account-wide ones. Missing telemetry stays unavailable.
+- **Claude fallback:** Anthropic's usage endpoint readily rate-limits clients other than Claude Code, so when the Claude collector has no limits the helper asks Claude Code itself with `claude -p /usage`, through Omarchy's account dispatcher when present. That is a local command: it uses no tokens and saves no session.
+- **Refresh:** startup and the refresh button run every collector. 30-second background polls reuse the last reading until `refreshIntervalSeconds` (default 120, minimum 60) has passed.
+- **Dependencies:** Omarchy's agent usage collectors (part of Omarchy) and a sign-in for each card you want filled. `./doctor.sh` reports `readiness:ai-quota`: an error if the collectors are missing, pending if no sign-in file exists. It checks file presence only and never opens credentials.
+- **Configuration:** `~/.config/omarchy/omniroute-quota.json` (refresh interval, position, dimensions). Fresh installs seed only `refreshIntervalSeconds`. The installer removes the retired OmniRoute `endpoint`/`token` keys from an existing configuration, backing the previous file up under `~/.local/state/arch-setups/`, and ignores those keys in a `--settings` file. Other existing keys are preserved.
+- **CLI helper:** `omniroute-quota {refresh|fetch|status|config}`.
 - **Controls:** Pin overlays the card above apps; Auto-Hide slides it into the right display edge, leaving the same 14px hover target and 6×80px accent handle as the task widget. Both preferences persist in `~/.local/state/omarchy/omniroute-quota/settings.json`.
 - **Toggle visibility:** `omarchy-shell shell toggle priyesh.omniroute-quota`.
 - **Install or re-enable:** `./install-omniroute-quota.sh` — installs the pinned checkout, seeds default settings, and enables the plugin in Omarchy shell.
@@ -404,7 +417,7 @@ Provides a real-time hardware telemetry HUD on the left side of portrait monitor
 
 ### Behavior and controls
 
-Provides a desktop weather card widget on portrait monitor `DP-4` (positioned directly below the OmniRoute Quota HUD). Displays:
+Provides a desktop weather card widget on portrait monitor `DP-4` (positioned directly below the AI Quota HUD). Displays:
 
 - **Large Weather Outline Icon**: Dynamic high-contrast weather condition icon (cloud with rain drops, sun rays, fog, snow, thunderstorm).
 - **Thermometer Gauge**: Custom QML canvas glass thermometer showing an inner mercury fill height proportional to temperature with right-side tick marks.

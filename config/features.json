@@ -34,7 +34,7 @@
   "install-lock-explorer.sh": {"requires": ["install-hyprland.sh"], "session": true, "plugin": "io.github.sirjul1337.lock-explorer"},
   "install-omaland.sh": {"requires": ["install-hyprland.sh"], "session": true, "plugin": "bobbynicholas.omaland"},
   "install-calendar.sh": {"session": true, "plugin": "tmn73.calendar", "pending": "Complete Calendar OAuth using the plugin's sync/setup, then rerun."},
-  "install-omniroute-quota.sh": {"session": true, "plugin": "priyesh.omniroute-quota", "config": {"path": ".config/omarchy/omniroute-quota.json", "required": ["endpoint", "token"], "secret": true}},
+  "install-omniroute-quota.sh": {"session": true, "plugin": "priyesh.omniroute-quota", "pending": "Sign in to the AI CLIs whose plan limits you want shown (claude, codex, gh, agy); Omarchy's agent usage collectors read those sign-ins."},
   "install-system-metrics.sh": {"session": true, "plugin": "priyesh.system-metrics"},
   "install-weather-widget.sh": {"session": true, "plugin": "priyesh.weather-widget"},
   "install-immich-photo-frame.sh": {"session": true, "plugin": "priyesh.immich-photo-frame", "config": {"path": ".config/omarchy/immich-photo-frame.json", "required": ["serverUrl", "apiKey"], "secret": true}},

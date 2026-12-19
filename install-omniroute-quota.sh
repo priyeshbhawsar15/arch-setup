@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
-# Installs OmniRoute Quota Monitor for Omarchy at a pinned commit.
+# Installs the AI Quota HUD (plugin priyesh.omniroute-quota) at a pinned commit.
+# The HUD reads plan limits through Omarchy's agent usage collectors.
 
 set -euo pipefail
 
@@ -10,14 +11,14 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.omniroute-quota"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git"
-plugin_commit="aa2d521df53415b5e06d1359447d8a2f512e0f5d"
+plugin_commit="8bf836c04214dec8e845199cfc8fc194904860e8"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 config_file="$HOME/.config/omarchy/omniroute-quota.json"
 
 require_omarchy
 
 fail() {
-  log "OmniRoute Quota: $*"
+  log "AI Quota: $*"
   exit 1
 }
 
@@ -76,7 +77,7 @@ disable_plugin() {
     omarchy plugin disable "$plugin_id"
   fi
   remove_plugin_helper omniroute-quota "$plugin_dir/bin/omniroute-quota"
-  log "OmniRoute Quota is disabled."
+  log "AI Quota is disabled."
 }
 
 backup_feature_data() {
@@ -89,7 +90,7 @@ remove_plugin() {
   backup_dir="$(backup_feature_data)"
   disable_plugin
   omarchy plugin remove "$plugin_id" --yes
-  log "Removed OmniRoute Quota. Configuration and state were backed up to: $backup_dir"
+  log "Removed AI Quota. Configuration and state were backed up to: $backup_dir"
 }
 
 case "${1:-}" in
@@ -119,7 +120,7 @@ seed_configuration
 reconcile_plugin_helper omniroute-quota "$plugin_dir/bin/omniroute-quota"
 
 if plugin_is_enabled && [[ "$checkout_changed" == false ]]; then
-  log "OmniRoute Quota is already installed."
+  log "AI Quota is already installed."
   exit 0
 fi
 
@@ -132,4 +133,4 @@ if [[ "$checkout_changed" == true ]]; then
   # An existing QML service can retain its old component after a pin update.
   omarchy restart shell
 fi
-log "Installed and activated OmniRoute Quota at $plugin_commit."
+log "Installed and activated AI Quota at $plugin_commit."
