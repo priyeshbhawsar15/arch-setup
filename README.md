@@ -112,3 +112,7 @@ The source must match the exact registry pin and be clean. Missing sources canno
 Backups live under `${XDG_STATE_HOME:-~/.local/state}/arch-setups/backups/` unless a feature explicitly documents another private archive. Wallpaper replacement is staged and rolls back on activation failure. JSONC menu removal is structural, not line deletion. Other features retain per-feature recovery boundaries; this is **not** a global system transaction or automatic package rollback.
 
 The safe application profile passed [real Omarchy 4.0.6 VM installation, password login, reboot and repeat-run checks](docs/reviews/vm-acceptance.md). The personal/custom-plugin profile, physical multi-monitor/DPMS/lock behavior, authenticated integrations and real games/HDR still need acceptance. See [the implementation follow-up](docs/reviews/implementation-status.md) for the full evidence and limits; the original [audit](docs/reviews/fresh-install-audit.md) is historical, not a description of the fixed tree.
+
+## Widget design reference
+
+[`docs/omalauncher-widget-kit/`](docs/omalauncher-widget-kit/START-HERE.md) holds the Omalauncher widget kit (guide, illustrations, Owl source listings, settings and sample data) and its standalone [HTML guide](docs/omalauncher-widget-kit/Omalauncher-Widget-Guide.html). It is reference documentation only: nothing in it is installed. The desktop widgets borrow its layout and interaction ideas, adapted to transparent Quickshell cards.

@@ -176,6 +176,41 @@ remove_plugin_helper() {
   if [[ -L "$link" && "$(readlink "$link")" == "$executable" ]]; then rm -- "$link"; fi
 }
 
+# Frosted glass behind a transparent desktop widget: one Hyprland layer rule in
+# a Quattro toggle file named for the widget, written with the widget and
+# removed when it is disabled. Hyprland reloads only when the file changes.
+widget_glass_path() {
+  printf '%s/.local/state/omarchy/toggles/hypr/widget-glass-%s.lua' "$HOME" "$1"
+}
+
+reload_hyprland_config() {
+  [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprctl >/dev/null 2>&1 || return 0
+  hyprctl reload >/dev/null
+}
+
+install_widget_glass() {
+  local name="$1" namespace="$2" installer="$3" path content
+  [[ "$name" =~ ^[a-z0-9-]+$ && "$namespace" =~ ^[A-Za-z0-9_-]+$ ]] || {
+    printf 'Invalid widget glass name or namespace: %s %s\n' "$name" "$namespace" >&2; return 1;
+  }
+  path="$(widget_glass_path "$name")"
+  content="-- Managed by arch-setups $installer: frosted glass behind the
+-- $name desktop widget. Removed when the widget is disabled.
+hl.layer_rule({ match = { namespace = \"^$namespace\$\" }, blur = true, ignore_alpha = 0.2 })"
+  if [[ -f "$path" && "$(cat -- "$path")" == "$content" ]]; then return 0; fi
+  mkdir -p -- "$(dirname -- "$path")"
+  printf '%s\n' "$content" >"$path"
+  reload_hyprland_config
+}
+
+remove_widget_glass() {
+  local path
+  path="$(widget_glass_path "$1")"
+  [[ -e "$path" ]] || return 0
+  rm -f -- "$path"
+  reload_hyprland_config
+}
+
 # A direct installer invocation is an explicit choice; install-all honors it.
 remember_feature_choice() {
   [[ "${ARCH_SETUPS_AUTOMATED:-}" != 1 ]] || return 0

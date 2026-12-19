@@ -7,12 +7,14 @@ feature_lifecycle "$0" "$@"
 require_omarchy
 plugin_id="priyesh.home-assistant"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-home-assistant.git"
-plugin_commit="722719dd9da898cfcc91272673b4e98c1f645683"
+plugin_commit="78dbd1e2c7739ce40777a6901925de9bf924b483"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 venv="$HOME/.local/share/omarchy-home-assistant/venv"
 config="$HOME/.config/omarchy/home-assistant.json"
 fail() { log "Home Assistant: $*"; exit 1; }
 for cmd in git jq python3; do command -v "$cmd" >/dev/null || fail "required command missing: $cmd"; done
+# The 3D room view renders with Qt Quick 3D; the controls view works without it.
+quick3d_present() { pacman -Q qt6-quick3d >/dev/null 2>&1; }
 enabled() { omarchy plugin list --json | jq -e --arg id "$plugin_id" 'any(.[]; .id == $id and .enabled)' >/dev/null; }
 clean_checkout() {
   [[ -d "$plugin_dir/.git" ]] || fail "existing path is not a managed Git checkout"
@@ -27,6 +29,7 @@ disable() {
   if [[ -x "$venv/bin/python" && -f "$plugin_dir/backend.py" ]] && grep -q '^def stop_transport' "$plugin_dir/backend.py"; then
     "$venv/bin/python" "$plugin_dir/backend.py" stop
   fi
+  remove_widget_glass home-assistant
   log "Home Assistant widget disabled."
 }
 case "${1:-}" in
@@ -70,6 +73,11 @@ else
   changed=true
 fi
 omarchy plugin validate "$plugin_dir"
+if ! quick3d_present; then
+  omarchy pkg add qt6-quick3d
+  changed=true
+fi
+install_widget_glass home-assistant omarchy-home-assistant install-home-assistant.sh
 # Seed portable blanks before the backend can apply its personal defaults.
 python3 "$SCRIPT_DIR/config/setup-inputs.py" widget home-assistant
 if [[ -f "$HOME/.config/omarchy/hass/token" ]]; then chmod 600 "$HOME/.config/omarchy/hass/token"; fi

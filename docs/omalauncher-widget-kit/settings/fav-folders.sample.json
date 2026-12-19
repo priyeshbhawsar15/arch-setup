@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Social",
+    "apps": [
+      "demo.chat/.Main",
+      "demo.mail/.Main"
+    ]
+  },
+  {
+    "name": "Work",
+    "apps": [
+      "demo.notes/.Main",
+      "demo.docs/.Main"
+    ]
+  },
+  {
+    "name": "Spend",
+    "apps": [
+      "demo.wallet/.Main"
+    ]
+  },
+  {
+    "name": "Life",
+    "apps": [
+      "demo.music/.Main",
+      "demo.fitness/.Main"
+    ]
+  }
+]

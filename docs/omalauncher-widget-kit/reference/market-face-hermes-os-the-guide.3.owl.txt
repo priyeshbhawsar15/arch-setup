@@ -1,0 +1,768 @@
+face "the guide who" {
+  // The Guide, page three of four (see page-2.owl for the look): WHO is at work. Claude's and Codex's limits as rings
+  // in their colours (outer: 5 hours, inner disc: the week), the AI apps (Hermes on Discord, the assistants, T3 Code),
+  // the agents installed in the launcher beside a little desk whose screen ticks over while one works, and the latest
+  // sessions, to resume with a tap.
+
+  meta { owl: 29 }
+  requires { pacman: ["bash", "coreutils", "grep", "sed", "curl", "jq", "procps-ng"] }
+
+  source now = clock every 5s
+  source bat = android.battery
+  source apps = android.apps
+  source ag = android.agents
+
+
+  // Supply cs from a permissioned data adapter.
+
+
+
+
+
+
+
+
+
+
+
+
+
+  // Supply plan from a permissioned data adapter.
+
+
+  // Supply cl from a permissioned data adapter.
+
+
+
+
+
+
+
+
+
+
+
+
+  // Supply ch from a permissioned data adapter.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  // Supply xs from a permissioned data adapter.
+
+  // Supply gu from a permissioned data adapter.
+
+
+
+
+
+
+
+
+
+  statusBar: true
+  edge: true
+  padding: 0
+  let pageId = 2
+  // The file initializes pages when loaded. A revisioned update also reaches live pages
+  // immediately even when a launcher file observer misses an atomic replacement.
+  source styleFile = file("~/.config/omalauncher/guide-prefs.json") json
+  state stylePush = {}
+  state styleRequest = ""
+  state styleFlight = ""
+  state styleReply = ""
+  state styleError = false
+  let opts = (stylePush.rev ?? 0) > (styleFile.rev ?? 0) ? stylePush : styleFile
+  let paletteChoice = contains(["pastel","black","theme"],styleRequest) ? styleRequest : (opts.palette ?? "pastel")
+  when styleRequest != "" && styleFlight == "" {
+    styleError = false
+    styleFlight = styleRequest
+    let toggleMode = contains(["minimal","saver"],styleRequest)
+    styleReply = run("$HOME/.local/bin/guide-action ${sh(toggleMode ? styleRequest : "palette")} ${sh(toggleMode ? "toggle" : styleRequest)} ${pageId} || echo error-$(date +%s%N)")
+  }
+  on styleReply {
+    styleError = !startsWith(value,"{")
+    if !styleError {
+      let answer = parseJson(value)
+      if (answer.rev ?? 0) >= (stylePush.rev ?? 0) { stylePush = answer }
+    }
+    if styleRequest == styleFlight { styleRequest = "" }
+    styleFlight = ""
+  }
+  source sysModes = android.modes
+  source recentKeys = android.recent
+  let saving = opts.saver == true || sysModes.saver == true
+  let minimal = opts.minimal == true
+  let oled = paletteChoice == "black"
+  let themed = paletteChoice == "theme"
+  // A dark base even if a light system palette is selected.
+  let paperC = oled ? #000000 : themed ? mix(mix(#030306,background,0.15),accent,0.13) : [#784A40,#354E6B,#275D54,#3E385D][pageId]
+  let typeC = themed ? mix(#F5F3FB, foreground, 0.10) : oled ? #EFEFF2 : [#FFF1E4,#F5F1E9,#F1F7ED,#F8F1FF][pageId]
+  let toneC = themed ? mix(accent,#FFFFFF,0.57) : [#FFD4AD,#BDDFFF,#AEEAD3,#D9C7FF][pageId]
+  let panelC = oled ? #131417 : themed ? mix(paperC,toneC,0.085) : [#5B3731,#263D58,#1B453F,#302A4D][pageId]
+  let activeC = themed || oled ? mix(panelC,toneC,0.18) : [#845145,#405B7C,#2C675E,#584D78][pageId]
+  let quietC = mix(typeC,paperC,0.16)
+  let cabin = "https://raw.githubusercontent.com/google/fonts/main/ofl/cabin/Cabin%5Bwdth,wght%5D.ttf"
+  let W = tileWidth ?? 420
+  let H = tileHeight ?? 933
+  let wide = W > H
+  let topGap = max(screenTop,24) + 10
+  let tabsH = 84
+  // Keep the dock steady when the gesture bar hides. Respect larger insets and the keyboard.
+  let dockInset = max(16, screenInset)
+  let bodyH = H - topGap - tabsH - dockInset
+  let cardWidth = W - screenLeft - screenRight
+  let cream = typeC
+  let label = toneC
+  let gold = #F5C492
+  let ink = #090913
+  let violet = panelC
+  let indigo = panelC
+  let crimson = #852D42
+  let plum = mix(panelC,crimson,0.5)
+  let cobalt = panelC
+  let amber = #E6A77D
+  let leaf = #6CC5A3
+  let aqua = #74CFBF
+  let teal = paperC
+  let navy = #15223D
+  let rasp = paperC
+  state pane = ""
+  state dockFolder = -1
+  let presets = [{k:"pastel",t:"Dark pastel"},{k:"black",t:"AMOLED black"},{k:"theme",t:"Follow theme"}]
+  source favFolders = file("~/.config/omalauncher/fav-folders.json") json
+  source favDrawer = android.drawer
+  let folders = (favFolders == "" ? [] : (favFolders ?? [])).take(4).map(f => {name: f.name, apps: flatten((f.apps ?? []).map(k => (favDrawer.apps ?? []).filter(a => a.key == k || a.key == "a:" + k).take(1)))})
+  let gKey = "a:com.google.android.googlequicksearchbox/.SearchActivity"
+  state googleSc = []
+  on favDrawer first { googleSc = shortcuts("a:com.google.android.googlequicksearchbox/.SearchActivity") }
+  let gSearch = (googleSc ?? []).find(x => lower(x.name ?? "") == "search")
+  let gVoice = (googleSc ?? []).find(x => lower(x.name ?? "").indexOf("voice") >= 0)
+  let shortcutsDock = [{t:folders[0].name ?? "Social",i:0},{t:folders[1].name ?? "Work",i:1},{t:"Camera",i:4},{t:"Google",i:5},{t:"Brave",i:6},{t:folders[2].name ?? "Spend",i:2},{t:folders[3].name ?? "Life",i:3}]
+  component Txt(t, sz = 16, col = typeC, wt = 500) {
+    Text { text:t; font:cabin; fontSize:sz; color:col; fontWeight:wt; maxLines:1 }
+  }
+  component Caption(t,note = "") {
+    Row { fill:width; align:center; gap:6
+      Txt { t:t; sz:13; col:toneC; wt:700; weight:1 }
+      Txt { t:note; sz:13; col:quietC }
+    }
+  }
+  component Key(t, lit = false) {
+    Box { fill:width; height:46; radius:20; background:lit ? activeC : panelC; align:center
+      Text { text:t; font:cabin; fontSize:15; fontWeight:600; color:typeC; maxLines:1; align:center }
+    }
+  }
+  component Link(t,note = "›") {
+    Row { fill:width; height:54; padding:[16,0,16,0]; gap:8; radius:20; background:panelC; align:center
+      Txt { t:t; sz:17; wt:600; weight:1 }
+      Txt { t:note; col:quietC; sz:14 }
+    }
+  }
+  component StyleButton() {
+    Box { width:76; height:44; align:end; onTap:{ haptic(); pane = "Style" }
+      Row { align:center; gap:6
+        Canvas { size:18; circle(9,9,7.6,stroke:toneC,width:1.5); arc(9,9,5.6,0,180,fill:toneC) }
+        Txt { t:"Style"; sz:15; col:toneC; wt:600 }
+      }
+    }
+  }
+  component Visitor() {
+    Canvas {
+      width:44; height:32
+      let catCol = mix(#000000,toneC,0.12)
+      let u = saving ? 0 : sin(time*2)*3
+      path([[25,24],[34,24],[38,21],[38+u,14]],stroke:catCol,width:4,cap:round)
+      rect(10,13,21,15,radius:7,fill:catCol)
+      path([[6,15],[5,4],[11,8],[17,8],[22,4],[21,15]],closed:true,fill:catCol)
+      circle(13.5,15,8,fill:catCol)
+      for x in [10,17] { circle(x,14,1.3,fill:#FCD282) }
+      rect(10,21,9,2,fill:#CC795E,radius:1)
+    }
+  }
+  component Title(t) {
+    Row { fill:width; align:center; padding:[24+screenLeft,0,24+screenRight,0]
+      Txt { t:t; sz:30; wt:600; weight:1 }
+      if pageId>=2 && !saving && !minimal && floor(now/180)%5 == pageId { Visitor { } }
+      StyleButton { }
+    }
+  }
+  component DockMark(i) {
+    Canvas { size:26
+      if i == 0 {
+        circle(10,8,4,stroke:typeC,width:1.8)
+        arc(10,23,8,270,180,stroke:typeC,width:1.8,cap:round)
+        path([[17,5],[20,7],[20,10],[17,12]],stroke:typeC,width:1.8,cap:round)
+        path([[19,15],[22,18],[24,22]],stroke:typeC,width:1.8,cap:round)
+      } else if i == 1 {
+        rect(2,7,22,16,radius:3,stroke:typeC,width:1.8)
+        path([[9,7],[9,4],[17,4],[17,7]],stroke:typeC,width:1.8)
+        line(2,14,24,14,stroke:typeC,width:1.8)
+        rect(11,12,4,4,radius:1,fill:typeC)
+      } else if i == 2 {
+        rect(2,5,22,16,radius:3,stroke:typeC,width:1.8)
+        rect(2,9,22,3,fill:typeC)
+        line(6,17,11,17,stroke:typeC,width:2)
+      } else if i == 3 {
+        path([[13,23],[4,14],[2,10],[3,6],[6,4],[9,4],[13,7],[17,4],[20,4],[23,6],[24,10],[22,14],[13,23]],stroke:typeC,width:1.8,cap:round)
+      } else if i == 4 {
+        rect(2,7,22,15,radius:3,stroke:typeC,width:1.8)
+        path([[8,7],[10,4],[16,4],[18,7]],stroke:typeC,width:1.8)
+        circle(13,14.5,4.2,stroke:typeC,width:1.8)
+      } else if i == 5 {
+        circle(11,11,8,stroke:typeC,width:2)
+        line(17,17,23,23,stroke:typeC,width:2.3,cap:round)
+      } else {
+        circle(13,13,10.5,stroke:typeC,width:1.8)
+        path([[8,18],[11,11],[18,8],[15,15]],closed:true,stroke:typeC,width:1.8)
+      }
+    }
+  }
+  component Tabs(here) {
+    Column { height:tabsH; fill:width; gap:0; align:center
+      Box { width:88; height:22; align:center; onTap:{ haptic(); pane = "Shortcuts" }
+        Box { width:35; height:4; radius:2; background:alpha(typeC,0.32) }
+      }
+      if minimal {
+        Box { height:48; width:158; onTap:{ haptic(); pane = "Shortcuts" }; Key { t:"Shortcuts  ↑" } }
+      } else {
+        Row { fill:width; gap:0; padding:[6+screenLeft,0,6+screenRight,0]
+          for s in shortcutsDock {
+            Column { weight:1; align:center; gap:6; height:58; justify:center
+              onTap:{
+                haptic()
+                if s.i < 4 { dockFolder = s.i; pane = s.t }
+                else if s.i == 4 { androidApp("com.oplus.camera") }
+                else if s.i == 5 { open(gSearch.key ?? gKey) }
+                else { androidApp("com.brave.browser") }
+              }
+              onLongPress:{ haptic(); if s.i == 5 { open(gVoice.key ?? gKey) } else { pane = "Shortcuts" } }
+              DockMark { i:s.i }
+              Text { fill:width; height:16; text:capitalize(lower(s.t)); font:cabin; fontSize:11.5; color:quietC; align:center; fontWeight:600; maxLines:1 }
+            }
+          }
+        }
+      }
+    }
+  }
+  component CommonMenu() {
+    if pane == "Style" {
+      Caption { t:"ALL FOUR PAGES"; note:styleError ? "Save failed · try again" : styleFlight != "" ? "Saving…" : "" }
+      for choice in presets {
+        Box { fill:width; onTap:{ haptic(); styleRequest = choice.k }
+          Link { t:choice.t; note:paletteChoice == choice.k ? "✓" : "" }
+        }
+      }
+      Box { fill:width; onTap:{ haptic(); styleRequest = "minimal" }
+        Link { t:"Distraction-free"; note:minimal ? "On" : "Off" } }
+      Box { fill:width; onTap:{ haptic(); styleRequest = "saver" }
+        Link { t:"Battery saver"; note:sysModes.saver ? (opts.saver ? "On + Android" : "Android only") : saving ? "On" : "Off" } }
+      Box { fill:width; onTap:pane = "Shortcuts"; Link { t:"More shortcuts" } }
+      Box { fill:width; onTap:{ pane = ""; launcher("style") }; Link { t:"Launcher theme" } }
+    } else if pane == "Shortcuts" || dockFolder >= 0 {
+      if pane == "Shortcuts" {
+        Row { fill:width; gap:6
+          for f,i in folders {
+            Box { weight:1; onTap:{ dockFolder = i; pane = f.name }; Key { t:capitalize(lower(f.name)) } }
+          }
+        }
+        Row { fill:width; gap:6
+          Box { weight:1; onTap:{ pane = ""; androidApp("com.oplus.camera") }; Key { t:"Camera" } }
+          Box { weight:1; onTap:{ pane = ""; open(gSearch.key ?? gKey) }; onLongPress:open(gVoice.key ?? gKey); Key { t:"Google" } }
+          Box { weight:1; onTap:{ pane = ""; androidApp("com.brave.browser") }; Key { t:"Brave" } }
+        }
+        Caption { t:"RECENT" }
+      }
+      for rr in chunk(pane == "Shortcuts" ? (recentKeys ?? []).take(9) : folders[dockFolder].apps ?? [],3) {
+        Row { fill:width; gap:8
+          for appItem in rr {
+            Column { weight:1; gap:6; align:center; padding:5
+              onTap:{ haptic(); pane = ""; dockFolder = -1; open(appItem.key) }
+              Image { size:42; src:appItem.icon; label:appItem.name }
+              Text { fill:width; align:center; text:appItem.name; font:cabin; fontSize:13; fontWeight:500; color:typeC; maxLines:1 }
+            }
+          }
+        }
+      }
+      if pane == "Shortcuts" { Box { fill:width; onTap:{ pane = ""; launcher("drawer") }; Link { t:"App drawer" } } }
+    }
+  }
+  fps: saving || minimal ? 2 : 8
+  // ---- this page ----
+  let agents = ag.installed ?? []
+  let barW = min(W * 0.82, 380)
+
+  let sess = (cs ?? []).sortBy(s => s.status == "idle" ? 1 : 0)
+  let busy = len(sess.filter(s => s.status != "idle"))
+  let lims = cl.limits ?? []
+  let five = lims.find(l => l.kind == "session")
+  // Whether this plan has a 5-hour limit at all: the usage reply has one only for plans that do.
+  let hasFive = five != null || cl.five_hour != null
+  let fivePct = five.percent ?? cl.five_hour.utilization
+  let fiveAt = five.resets_at ?? cl.five_hour.resets_at
+  // The plan's name as the Claude app shows it: Pro, Max, Ultra (what was Max 20×), Team, Enterprise.
+  let planName = plan.type == null ? null : contains(plan.tier ?? "", "20x") ? "ULTRA" : upper(plan.type)
+  let week = lims.find(l => l.kind == "weekly_all")
+  // A weekly limit of one model's own, like Fable's, when the plan has one.
+  let scoped = lims.find(l => l.kind == "weekly_scoped")
+  let scopedName = upper(scoped.scope.model.display_name ?? scoped.scope.surface ?? "scoped")
+  let clErr = !linux ? "NO LINUX" : cl == null ? null : upper(cl.error ?? (cl.limits == null ? "offline" : ""))
+  let rl = gu.rate_limit
+  let gptErr = !linux ? "NO LINUX" : gu == null ? null : gu.error != null ? upper(gu.error) : rl == null ? "OFFLINE" : null
+  let gpt5 = rl.primary_window
+  let gptWk = rl.secondary_window
+  let gpt5Reset = gpt5.reset_at ?? (gpt5.reset_after_seconds == null ? null : now + gpt5.reset_after_seconds)
+  // Minutes until the short limits reset.
+  let fiveIn = max(0, floor((num(parseTime(fiveAt ?? ""), now) - now) / 60))
+  let gpt5In = max(0, floor((num(gpt5Reset, now) - now) / 60))
+  let gptWkReset = gptWk.reset_at ?? (gptWk.reset_after_seconds == null ? null : now + gptWk.reset_after_seconds)
+  // Each limit's name from its length, as plans differ: 5 hours and a week on paid plans, 30 days on free.
+  let g1s = num(gpt5.limit_window_seconds, 18000)
+  let g2s = num(gptWk.limit_window_seconds, 604800)
+  let gpt5Name = g1s < 86400 ? "${round(g1s / 3600)} HOURS" : g1s < 518400 ? "${round(g1s / 86400)} DAYS" : g1s <= 691200 ? "WEEK" : g1s <= 2851200 ? "MONTH" : "${round(g1s / 86400)} DAYS"
+  let gptWkName = g2s < 86400 ? "${round(g2s / 3600)} HOURS" : g2s < 518400 ? "${round(g2s / 86400)} DAYS" : g2s <= 691200 ? "WEEK" : g2s <= 2851200 ? "MONTH" : "${round(g2s / 86400)} DAYS"
+
+  let xsess = (xs.sessions ?? []).filter(x => x != null && x.id != null)
+  let xRunning = num(xs.running, 0)
+  let hist = (ch ?? []).filter(h => h != null && h.id != null)
+  let past = hist.filter(h => !sess.any(s => s.sessionId == h.id))
+  // Claude's running sessions first, then the latest past ones of Claude and Codex, newest first; four in all.
+  let running = sess.map(s => {
+    kind: "claude",
+    run: true,
+    name: (hist.find(h => h.id == s.sessionId)).title ?? s.name ?? "claude",
+    cwd: s.cwd ?? "",
+    note: s.status == "idle" ? "IDLE" : upper(s.status ?? "busy"),
+    hot: s.status != "idle",
+    id: s.sessionId,
+    last: now
+  })
+  let resumable = (past.map(h => {
+    kind: "claude",
+    run: false,
+    name: h.title ?? "claude code session",
+    cwd: h.cwd ?? "",
+    note: h.mtime == null ? "" : upper(fmtAgo(h.mtime, now)),
+    hot: false,
+    id: h.id,
+    last: num(h.mtime, 0)
+  }) + xsess.map(x => {
+    kind: "codex",
+    run: false,
+    name: trim(first(lines(x.title ?? "")) ?? "") == "" ? "codex session" : trim(first(lines(x.title))),
+    cwd: x.cwd ?? "",
+    note: x.mtime == null ? "" : now - x.mtime < 180 ? "ACTIVE" : upper(fmtAgo(x.mtime, now)),
+    hot: x.mtime != null && now - x.mtime < 180,
+    id: x.id,
+    last: num(x.mtime, 0)
+  })).sortBy(r => -r.last)
+  let strips = (running + resumable).take(4)
+  let working = busy > 0 || xRunning > 0
+  let claudeC = #D97757
+  let openaiC = #F4F4F4
+  let fiveLeft = fiveAt == null ? "" : (fiveIn >= 60 ? "${floor(fiveIn / 60)}H ${fiveIn % 60}M" : "${fiveIn}M")
+  let gpt5Left = gpt5Reset == null ? "" : gpt5Reset - now < 86400 ? (gpt5In >= 60 ? "IN ${floor(gpt5In / 60)}H ${gpt5In % 60}M" : "IN ${gpt5In}M") : upper(fmtTime(gpt5Reset, "EEE d MMM"))
+  source aiCats = file("~/.config/omalauncher/app-categories.json") json
+  let aiKnown = ["com.discord", "com.anthropic.claude", "com.openai.chatgpt", "com.google.android.apps.bard", "ai.x.grok", "com.t3tools.t3code",
+    "ai.perplexity.app.android", "com.microsoft.copilot", "com.deepseek.chat", "ai.mistral.chat", "com.facebook.stella", "com.quora.poe",
+    "ai.character.app", "com.google.android.apps.labs.language.tailwind", "com.moonshot.kimichat", "com.alibaba.qwen", "ai.inflection.pi", "com.manus.im.app"]
+  let aiSkip = ["com.server.auditor.ssh.client", "com.oplus.aimemory"]
+  let aiCatPkgs = flatten(((aiCats == "" ? [] : (aiCats ?? [])).filter(c => c.name == "AI & dev")).map(c => c.apps ?? [])).map(k => split(k, "/")[0]).filter(p => !contains(aiSkip, p) && !contains(aiKnown, p))
+  let aiApps = flatten((aiKnown + aiCatPkgs).map(p => (apps ?? []).filter(a => a.package == p && a.profile == null).take(1)))
+  let aiCols = max(3,min(6,floor((W-32)/58)))
+  let agentCell = floor((W-32-screenLeft-screenRight)/(len(agents.take(3))+2))
+  let aiCell = floor((W - 32 - screenLeft - screenRight) / aiCols)
+  component AiApp(a, nm) {
+    Column {
+      width: aiCell
+      gap: 5
+      align: center
+      onTap: { haptic(); androidApp(a.key) }
+      Box {
+        size: 52
+        radius: 26
+        background: panelC
+        align: center
+        if a.icon != null { Image { src: a.icon; size: 38; label: nm } }
+      }
+      Text { text: nm; font: cabin; fontSize: 11; fontWeight: 600; color: cream; maxLines: 1; align: center }
+    }
+  }
+  component AiApps() {
+    Column {
+      fill: width
+      gap: 8
+      Column {
+        fill: width
+        gap: 10
+        padding: [16 + screenLeft, 0, 16 + screenRight, 0]
+        for r in chunk(aiApps, aiCols) {
+          Row {
+            fill: width
+            gap: 0
+            for a in r { AiApp { a: a; nm: a.package == "com.discord" ? "Hermes" : a.package == "com.t3tools.t3code" ? "T3 Code" : a.name } }
+          }
+        }
+      }
+    }
+  }
+
+  // ---- the agents installed in the launcher, beside the desk that shows whether one works ----
+  // Remote Control: ~/.local/bin/claude-remote lets the Claude app (Code tab) drive Claude Code here. Its button starts
+  // it in a terminal (which must stay open), and while it runs, shows so with a green dot and opens the Claude app.
+  source rc = cmd("p=$(cat ~/.cache/claude-remote.pid 2>/dev/null); [ -n \"$p\" ] && kill -0 \"$p\" 2>/dev/null && grep -q remote-control /proc/$p/cmdline 2>/dev/null && echo on || echo off") every 15s optional
+  let rcOn = rc == "on"
+  component Agents() {
+    Row {
+      fill: width
+      gap: 10
+      align: bottom
+      padding: [16 + screenLeft, 0, 14 + screenRight, 0]
+      Column {
+        weight: 1
+        gap: 8
+        Row {
+          fill: width
+          gap: 0
+          for a in agents.take(3) {
+            Column {
+              width: agentCell
+              gap: 5
+              align: center
+              onTap: { haptic(); open(a.key) }
+              Box {
+                size: 52
+                radius: 26
+                background: panelC
+                align: center
+                if a.icon != null { Image { src: a.icon; size: 34; label: a.name } }
+              }
+              Text { text: a.name; font: cabin; fontSize: 11; fontWeight: 600; color: cream; maxLines: 1; align: center }
+            }
+          }
+          Column {
+            width: agentCell
+            gap: 5
+            align: center
+            onTap: { haptic(); if rcOn { androidApp("com.anthropic.claude") } else { terminal("$HOME/.local/bin/claude-remote", "Claude Remote") } }
+            onLongPress: { haptic(); terminal("$HOME/.local/bin/claude-remote", "Claude Remote") }
+            Box {
+              size: 52
+              radius: 26
+              background: panelC
+              border: 2
+              borderColor: rcOn ? aqua : alpha(cream, 0.25)
+              align: center
+              // a phone with signal arcs: the app reaching in
+              Canvas {
+                width: 30
+                height: 30
+                rect(6, 6, 12, 20, radius: 3, stroke: cream, width: 2)
+                rect(10, 22, 4, 1.5, radius: 0.75, fill: cream)
+                arc(18, 10, 6, 20, 70, stroke: rcOn ? aqua : alpha(cream, 0.7), width: 2, cap: round)
+                arc(18, 10, 10, 20, 70, stroke: rcOn ? aqua : alpha(cream, 0.5), width: 2, cap: round)
+              }
+              if rcOn { Box { size: 10; radius: 5; background: aqua; offset: [17, -17] } }
+            }
+            Text { text: rcOn ? "Remote on" : "Remote"; font: cabin; fontSize: 11; fontWeight: 600; color: rcOn ? aqua : cream; maxLines: 1; align: center }
+          }
+          // More agents: the launcher's agents screen, where they're installed.
+          Column {
+            width: agentCell
+            gap: 5
+            align: center
+            onTap: { haptic(); launcher("agents") }
+            Box {
+              size: 52
+              radius: 26
+              border: 2
+              borderColor: alpha(cream, 0.4)
+              align: center
+              Text { text: "+"; font: cabin; fontSize: 26; fontWeight: 500; color: alpha(cream, 0.8); align: center; fill: width }
+            }
+            Text { text: "Add"; font: cabin; fontSize: 11; fontWeight: 600; color: alpha(cream, 0.7); maxLines: 1; align: center }
+          }
+        }
+      }
+    }
+  }
+  state selId = null
+  state lastId = null
+  let base = strips.map(s => {
+      id: s.id,
+      t: upper(s.name),
+      n: (s.kind == "codex" ? "CX" : "CC") + (s.note == "" ? "" : " · " + s.note),
+      s: (s.kind == "codex" ? "CX" : "CC") + (s.note == "" ? "" : " · " + s.note),
+      c: s.hot ? (s.kind == "codex" ? leaf : crimson) : null,
+      h: upper(s.name),
+      ses: s,
+      items: s.kind == "codex" ? [{t: "RESUME", k: "resumex"}, {t: "NEW CODEX HERE", k: "newx"}, {t: "SHELL HERE", k: "shell"}, {t: "COPY PATH", k: "copy"}]
+        : s.run ? [{t: "SHELL HERE", k: "shell"}, {t: "NEW CLAUDE HERE", k: "newc"}, {t: "COPY PATH", k: "copy"}]
+        : [{t: "RESUME", k: "resume"}, {t: "NEW CLAUDE HERE", k: "newc"}, {t: "SHELL HERE", k: "shell"}, {t: "COPY PATH", k: "copy"}]
+    }) + [{
+      id: "new",
+      t: "NEW SESSION",
+      n: "",
+      s: "NEW",
+      c: amber,
+      h: "WHO DOES IT",
+      items: [
+        {t: "CLAUDE", k: "android", a: "com.anthropic.claude"},
+        {t: "CODEX", k: "android", a: "com.openai.chatgpt"},
+        {t: "AGENT SETTINGS", k: "agents"}
+      ]
+    }]
+  state focusEnd = 0 persist
+  at focusEnd { if focusEnd > 0 { focusEnd = 0; haptic(); notify("Focus complete","Time for a break") } }
+  let focusLeft = max(0,ceil((focusEnd-now)/60))
+  state useApps = false
+  state noteDraft = ""
+  state noteResult = ""
+  state savingNote = false
+  on noteResult {
+    savingNote = false
+    if startsWith(value,"ok") { haptic(); noteDraft = ""; pane = "" }
+  }
+  state githubData = ""
+  let gh = parseJson(githubData == "" ? "{}" : githubData)
+  let selected = base.find(r => r.id == selId)
+  let wantsInput = sess.any(q => contains(["waiting","waiting_for_input","needs_input","permission"],q.status)) || xsess.any(q => q.waiting && now-q.mtime<7200)
+  let currentDir = running.find(s => s.hot).cwd ?? (xRunning>0 ? xsess[0].cwd : null)
+  let project = last(split(currentDir ?? "","/"))
+  let aiStatus = wantsInput ? "Needs input" : working ? (project == "" || project == "root" ? (busy > 0 ? "Claude active" : "Codex active") : project) : "Idle"
+  let limits = [
+    {t:"Claude",sub:planName ?? "",p:hasFive ? fivePct : null,w:week.percent,end:parseTime(fiveAt ?? ""),wEnd:parseTime(week.resets_at ?? ""),n:"5 hours",wn:"Weekly",err:clErr},
+    {t:"Codex",sub:upper(gu.plan_type ?? ""),p:gpt5.used_percent,w:gptWk.used_percent,end:gpt5Reset,wEnd:gptWkReset,n:lower(gpt5Name),wn:lower(gptWkName),err:gptErr}
+  ]
+  component MeterCard(q) {
+    Column {
+      weight:1; radius:22; background:panelC; align:center; gap:9; padding:[12,14,12,14]
+      onTap:{ haptic(); pane = q.t }
+      onLongPress:{ if q.t == "Claude" { androidApp("com.anthropic.claude") } else { url("https://chatgpt.com/codex/settings/usage") } }
+      Row { fill:width; gap:6; align:center
+        Txt { t:q.t; sz:18; wt:600 }
+        Txt { t:q.sub; sz:11; col:quietC; weight:1 }
+      }
+      Canvas { size:88
+        circle(44,44,39,stroke:alpha(cream,0.13),width:7)
+        if q.p != null && q.p > 0 { arc(44,44,39,0,clamp(q.p,0,100)*3.6,stroke:q.p>=90 ? gold : toneC,width:7,cap:round) }
+        text(q.p == null ? "—" : "${round(q.p)}%",44,38,size:20,font:cabin,fontWeight:600,color:typeC,align:center)
+        text(q.n,44,57,size:11,font:cabin,color:quietC,align:center)
+      }
+      Caption { t:capitalize(q.wn); note:q.w == null ? "—" : "${round(q.w)}%" }
+      Canvas { fill:width; height:5
+        rect(0,0,width,5,radius:2.5,fill:alpha(typeC,0.15))
+        rect(0,0,width*clamp(q.w ?? 0,0,100)/100,5,radius:2.5,fill:toneC)
+      }
+    }
+  }
+  component PageMenu() {
+    if pane == "Claude" || pane == "Codex" {
+      for q in limits.filter(l => l.t == pane) {
+        if q.p == null && q.w == null { Txt { t:q.err ?? "Loading usage…"; col:quietC } }
+        for window in [{name:q.n,p:q.p,end:q.end},{name:q.wn,p:q.w,end:q.wEnd}] {
+          if window.p != null {
+            Link { t:"${max(0,100-round(window.p))}% left · " + window.name; note:window.end == null ? "" : fmtTime(window.end,"EEE HH:mm") }
+          }
+        }
+        if q.t == "Claude" && scoped != null { Link { t:scopedName; note:"${round(scoped.percent)}% used" } }
+        Box { fill:width; onTap:{ pane = ""; androidApp(q.t == "Claude" ? "com.anthropic.claude" : "com.openai.chatgpt") }; Link { t:"Open " + q.t } }
+        if q.t == "Codex" { Box { fill:width; onTap:url("https://chatgpt.com/codex/settings/usage"); Link { t:"Usage settings" } } }
+      }
+      Caption { t:"BOTH PROVIDERS"; note:"separate limits" }
+      for l in limits {
+        Txt { t:l.t + (l.p == null ? " · no reading" : " · ${100-round(max(l.p,l.w ?? 0))}% before first limit"); sz:15 }
+      }
+    } else if pane == "Focus" {
+      Caption { t:focusLeft>0 ? "${focusLeft} min left" : "POMODORO" }
+      Row { fill:width; gap:4
+        for mins in [5,15,25,30,45,60] {
+          Box { weight:1; onTap:{ haptic(); focusEnd = now + mins*60; pane = "" }; Key { t:"${mins}m"; lit:mins==25 } }
+        }
+      }
+      if focusEnd > 0 { Box { fill:width; onTap:{ focusEnd = 0; pane = "" }; Link { t:"Stop timer" } } }
+    } else if pane == "Inbox" {
+      Txt { t:"New note in Demo / 01 Inbox"; sz:14; col:quietC }
+      Input { fill:width; radius:14; padding:12; background:panelC; color:typeC; text:noteDraft; placeholder:"Capture an idea…"; lines:3; onChange:noteDraft = value }
+      if startsWith(noteResult,"fail") { Txt { t:"Could not save. Check the pb folder."; sz:14 } }
+      Box { fill:width
+        onTap:if !savingNote && trim(noteDraft) != "" { savingNote = true; noteResult = run("$HOME/.local/bin/guide-action note ${sh(noteDraft)} || echo fail; date +%s%N") }
+        Key { t:savingNote ? "Saving…" : "Save to Obsidian"; lit:true }
+      }
+    } else if pane == "GitHub" {
+      Row { fill:width
+        Box { weight:1; onTap:url("https://github.com/pulls"); Key { t:"Pull requests" } }
+        Box { weight:1; onTap:url("https://github.com/issues"); Key { t:"Issues" } }
+      }
+      Caption { t:"PUBLIC ACTIVITY"; note:githubData == "" ? "Loading…" : gh.ok ? "${gh.count} open" : "Offline" }
+      for item in (gh.items ?? []) {
+        Box { fill:width; onTap:if startsWith(item.url,"https://github.com/") { url(item.url) }; Link { t:item.title; note:item.pr ? "PR" : "Issue" } }
+      }
+      for repo in (gh.repos ?? []) {
+        Box { fill:width; onTap:if startsWith(repo.url,"https://github.com/") { url(repo.url) }; Link { t:repo.name; note:fmtAgo(parseTime(repo.pushed),now) } }
+      }
+    } else if pane == "Sessions" {
+      if selected == null {
+        for r in base {
+          Box { fill:width; onTap:{ haptic(); selId = r.id }
+            Link { t:r.ses.name ?? "＋ New session"; note:r.n }
+          }
+        }
+      } else {
+        Box { fill:width; onTap:selId = null; Link { t:"‹  " + (selected.ses.name ?? "New session"); note:"Back" } }
+        if selected.ses != null { Txt { t:selected.ses.cwd ?? ""; sz:14; col:quietC } }
+        for it in selected.items {
+          Box { fill:width
+            onTap:{
+              haptic()
+            let ses = selected.ses
+            let dir = (ses.cwd ?? "") == "" ? "." : ses.cwd
+            if it.k == "resume" { terminal("cd ${sh(dir)} && claude --resume ${sh(ses.id)}", "claude"); selId = null; pane = "" }
+            else if it.k == "resumex" { terminal("cd ${sh(dir)} && codex resume ${sh(ses.id)}", "codex"); selId = null; pane = "" }
+            else if it.k == "newc" { terminal("cd ${sh(dir)} && claude", "claude"); selId = null; pane = "" }
+            else if it.k == "newx" { terminal("cd ${sh(dir)} && codex", "codex"); selId = null; pane = "" }
+            else if it.k == "shell" { terminal("cd ${sh(dir)} && exec bash -l", "shell"); selId = null; pane = "" }
+            else if it.k == "copy" { copy(dir) }
+            else if it.k == "open" { open(it.a); selId = null; pane = "" }
+            else if it.k == "android" { androidApp(it.a); selId = null; pane = "" }
+            else if it.k == "agents" { launcher("agents"); selId = null; pane = "" }
+
+            }
+            Key { t:it.t }
+          }
+        }
+      }
+    }
+  }
+  component Desk() {
+    Canvas {
+      width: 150
+      height: 124
+      let dy = height - 18
+      let dark = working ? mix(panelC,toneC,0.22) : panelC
+      // The desk.
+      rect(0, dy, width, 7, radius: 3.5, fill: cream)
+      line(14, dy + 7, 14, height, stroke: cream, width: 4)
+      line(width - 14, dy + 7, width - 14, height, stroke: cream, width: 4)
+      // The computer: a screen on a stand, and the keyboard.
+      rect(28, dy - 78, 86, 60, radius: 6, fill: cream)
+      rect(33, dy - 73, 76, 50, radius: 3, fill: dark)
+      rect(64, dy - 18, 14, 10, fill: cream)
+      rect(46, dy - 9, 50, 6, radius: 3, fill: mix(cream, teal, 0.3))
+      if working || focusLeft > 0 {
+        // Lines of work scrolling up the screen, kept inside it: each comes in at the bottom and goes out at the top,
+        // a new length and now and then gold each time round, and indented now and then like a terminal's output.
+        clip(35, dy - 71, 72, 46) {
+          for k in range(6) {
+            let ly = dy - 71 + ((k * 8 - time * 8) % 48 + 48) % 48
+            let lap = floor((time * 8 - k * 8) / 48)
+            rect(40 + (hash(k, lap, 2) < 0.3 ? 8 : 0), ly, 14 + hash(k, lap) * 44, 4, radius: 2, fill: hash(k, lap, 3) < 0.22 ? alpha(label, 0.95) : alpha(aqua, 0.9))
+          }
+        }
+      } else {
+        text("42", 64, dy - 48, size: 22, align: center, font: cabin, fontWeight: 700, color: label)
+        if floor(time * 1.6) % 2 == 0 { rect(81, dy - 57, 7, 17, fill: label) }
+      }
+      if focusLeft > 0 {
+        rect(33,dy-73,76,50,radius:4,fill:panelC)
+        text(fmtTime(max(0,focusEnd-now),"mm:ss","UTC"),71,dy-48,size:19,color:toneC,align:center)
+      }
+      // The mug, and its steam rising in two wisps.
+      rect(122, dy - 20, 15, 20, radius: 3, fill: amber)
+      circle(139, dy - 11, 5, stroke: amber, width: 3)
+      for k in range(2) {
+        let sx = 127 + k * 6
+        path(range(8).map(j => [sx + sin(time * 2.2 + j * 0.9 + k * 2) * 3, dy - 24 - j * 4.5]), stroke: alpha(cream, 0.55 - k * 0.15), width: 2.4, cap: round)
+      }
+      // The plant, swaying.
+      rect(2, dy - 16, 16, 16, radius: 2, fill: crimson)
+      for k in range(4) {
+        rotate(-40 + k * 26 + sin(time * 1.1 + k) * 5, 10, dy - 16) {
+          rect(7, dy - 44 + k * 2, 6, 28 - k * 2, radius: 3, fill: leaf)
+        }
+      }
+    }
+  }
+
+  component Tray() {
+    Box { fill:width; height:1
+      Popup {
+        visible:pane != ""
+        position:above
+        onDismiss:{ pane = ""; dockFolder = -1 }
+        align:"center"; gap:2; radius:26; background:mix(paperC,ink,0.24)
+        Column {
+          width:cardWidth; gap:10; padding:[16,10,16,16]
+          Row { fill:width; align:center
+            Txt { t:pane; sz:23; wt:600; weight:1 }
+            Box { width:78; onTap:{ haptic(); pane = ""; dockFolder = -1 }; Key { t:"Close" } }
+          }
+          Column {
+            fill:width; gap:9; scroll:true
+            CommonMenu { }
+            PageMenu { }
+          }
+        }
+      }
+    }
+  }
+
+  Box {
+    fill:true; background:paperC
+    Column {
+      fill:true; gap:0
+      Spacer { height:topGap }
+      Title { t:"Workspace" }
+      Column { weight:1; fill:width; gap:bodyH<660 ? 12 : 23; padding:[0,8,0,14]
+        Row { fill:width; gap:8; align:center; padding:[24+screenLeft,0,24+screenRight,0]
+          Column { weight:1; gap:5; onTap:{ selId = null; pane = "Sessions" }
+            Txt { t:"AGENT STATUS"; sz:13; col:toneC; wt:700 }
+            Txt { t:aiStatus; sz:22; wt:600 }
+            Txt { t:"Claude ${busy}   ·   Codex ${xRunning}"; sz:14; col:quietC }
+          }
+          Box { onTap:pane = "Focus"; Desk { } }
+        }
+        if !minimal {
+          Row { fill:width; gap:12; padding:[22+screenLeft,0,22+screenRight,0]
+            for q in limits { MeterCard { q:q } }
+          }
+        }
+        Row { fill:width; gap:7; padding:[22+screenLeft,0,22+screenRight,0]
+          Box { weight:1; onTap:{ haptic(); pane = "Focus" }; Key { t:focusLeft>0 ? "${focusLeft}m left" : "Focus · 25m"; lit:focusLeft>0 } }
+          Box { weight:1; onTap:{ haptic(); pane = "Inbox" }; Key { t:"＋ Inbox" } }
+          Box { weight:1; onTap:{ haptic(); pane = "GitHub"; githubData = run("$HOME/.local/bin/guide-github") }; Key { t:"GitHub" } }
+        }
+        if !minimal {
+          Row { fill:width; gap:6; padding:[22+screenLeft,0,22+screenRight,0]
+            for tab in ["Agents","AI apps"] {
+              Box { weight:1; height:44; radius:20; align:center; background:useApps == (tab == "AI apps") ? panelC : transparent
+                onTap:{ haptic(); useApps = tab == "AI apps" }
+                Text { text:tab; font:cabin; fontSize:16; fontWeight:600; align:center; color:typeC }
+              }
+            }
+          }
+          if useApps { AiApps { } } else { Agents { } }
+        }
+      }
+      Row { fill:width; gap:10; padding:[20+screenLeft,4,20+screenRight,8]
+        Box { weight:1; onTap:{ haptic(); selId = null; pane = "Sessions" }; Link { t:"Sessions"; note:"${len(strips)} recent  ›" } }
+        Box { width:94; onTap:{ haptic(); selId = "new"; pane = "Sessions" }; Key { t:"＋ New"; lit:true } }
+      }
+
+      Tray { }
+      Tabs { here:2 }
+      Spacer { height:dockInset }
+    }
+  }
+}

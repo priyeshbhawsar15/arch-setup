@@ -1,0 +1,377 @@
+panel "dash" {
+  // The swipe-down panel in the look of the dash home page: Material 3 tonal cards in the theme's colours with
+  // a greeting, quick tiles, the volume and the notifications. The cards rise in one after another as it opens,
+  // and tiles give a little under the finger. controls.owl, the panel it replaces, is kept as it was.
+
+  meta { owl: 21; description: "Swipe down for the dash: greeting, quick tiles, volume and notifications on tonal cards"; version: "1.0"; license: "MIT"; category: "system" }
+  requires { pacman: ["btop"] }
+
+  opacity: 0.97
+  // Smooth while the cards come in, then few frames: nothing else here moves on its own.
+  fps: age < 1.2 ? 60 : 10
+
+  source now = clock every 1m
+  source n = android.notifications
+  source v = android.volume
+  source modes = android.modes
+  source dev = android.device
+  source sys = android.system every 1m
+  // Arch packages with updates waiting, for the Updates tile.
+  source upd = cmd("/root/.local/bin/pacman-updates-count") every 1h timeout 90s
+
+  let inter = "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"
+  let mi = "https://raw.githubusercontent.com/google/material-design-icons/master/font/MaterialIconsRound-Regular.otf"
+
+  // Material 3 roles, taken from the Omarchy theme.
+  let primary = accent
+  let onPrimary = background
+  let primaryContainer = mix(background, accent, 0.3)
+  let container = alpha(mix(background, foreground, 0.06), 0.92)
+  let containerHigh = mix(background, foreground, 0.15)
+  let outline = alpha(foreground, 0.12)
+
+  let hour = num(fmtTime(now, "H"))
+  let greeting = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
+  let wide = (screenWidth ?? 0) > (screenHeight ?? 1)
+
+  // The entrance: seconds since the panel came into view. No frames run while it's closed but the clock goes on, so a
+  // gap of more than 2 s means it has just been opened again: play the entrance again.
+  source tick = clock every 1s
+  state age = 0
+  state seenAt = 0
+  every frame {
+    if tick - seenAt > 2 {
+      age = 0
+    }
+    if tick != seenAt {
+      seenAt = tick
+    }
+    if age < 1.2 {
+      age = age + dt
+    }
+  }
+  // The tile under the finger, which shrinks a little until it lets go.
+  state pressed = ""
+  // The notification being answered, by key; the one being swiped and how far; and the one let go of to dismiss,
+  // hidden until it's gone.
+  state replying = ""
+  state dragging = ""
+  state dragX = 0
+  state swiped = ""
+  // The notifications opened out to their whole text, by key.
+  state open = []
+  let sw = screenWidth ?? 400
+  let clearable = count(n.items ?? [], i => i.clearable)
+
+  component Ic(g, sz = 22, tint = foreground) {
+    Text { text: g; font: mi; fontSize: sz; color: tint; maxLines: 1; align: center }
+  }
+
+
+  // A quick-settings tile: tonal, filled with the primary container while on.
+  component Tile(g, label, note, on = false) {
+    Row {
+      gap: 12
+      align: center
+      padding: [14, 12]
+      background: on ? primary : containerHigh
+      radius: 22
+      animate background: tween(200ms, "ease")
+      Ic { g: g; sz: 22; tint: on ? onPrimary : foreground }
+      Column {
+        gap: 0
+        weight: 1
+        Text { text: label; font: inter; fontSize: 14; fontWeight: 600; color: on ? onPrimary : foreground; maxLines: 1 }
+        Text { text: note; font: inter; fontSize: 12; color: on ? alpha(onPrimary, 0.75) : muted; maxLines: 1 }
+      }
+    }
+  }
+
+  component Header() {
+    Row {
+      gap: 12
+      align: center
+      padding: 8
+      background: container
+      radius: 30
+      Box {
+        size: 44
+        align: center
+        background: primaryContainer
+        radius: 22
+        Text { text: upper(sub(dev.maker ?? "o", 0, 1)); font: inter; fontSize: 18; fontWeight: 700; color: primary; align: center }
+      }
+      Column {
+        gap: 0
+        weight: 1
+        Text { text: greeting; font: inter; fontSize: 20; fontWeight: 600; maxLines: 1 }
+        Text { text: "${capitalize(dev.maker ?? "")} · up ${fmtDuration(sys.uptime)}"; font: inter; fontSize: 12; color: muted; maxLines: 1 }
+      }
+      Box {
+        size: 44
+        align: center
+        background: containerHigh
+        radius: 22
+        onTap: launcher("settings")
+        Ic { g: ""; sz: 22 }
+      }
+    }
+  }
+
+  component Quick() {
+    Column {
+      gap: 12; padding: 12; background: container; radius: 28; fill: width
+      Grid {
+        columns: 2
+        gap: 8
+        if modes.torch != null {
+          Box { onPress: pressed = "torch"; onRelease: pressed = ""; scale: pressed == "torch" ? 0.95 : 1; animate scale: spring(0.45, 500); onTap: { haptic(); torch("toggle") }; Tile { g: modes.torch ? "" : ""; label: "Flashlight"; note: modes.torch ? "On" : "Off"; on: modes.torch } }
+        }
+        Box { onPress: pressed = "media"; onRelease: pressed = ""; scale: pressed == "media" ? 0.95 : 1; animate scale: spring(0.45, 500); onTap: volume("toggle"); Tile { g: v.muted ? "" : ""; label: "Media"; note: v.muted ? "Muted" : "${v.level}%"; on: !v.muted } }
+        Tile { g: ""; label: "Do not disturb"; note: modes.dnd ? "On" : capitalize(modes.ringer ?? "off"); on: modes.dnd }
+        Box { onPress: pressed = "updates"; onRelease: pressed = ""; scale: pressed == "updates" ? 0.95 : 1; animate scale: spring(0.45, 500); onTap: terminal("pacman -Syu", "updates"); Tile { g: ""; label: "Updates"; note: num(upd ?? "0") > 0 ? "${upd} waiting" : "Up to date"; on: num(upd ?? "0") > 0 } }
+        Box { onPress: pressed = "monitor"; onRelease: pressed = ""; scale: pressed == "monitor" ? 0.95 : 1; animate scale: spring(0.45, 500); onTap: terminal("/root/.local/bin/btop-phone", "btop"); Tile { g: ""; label: "Monitor"; note: "btop" } }
+        Box { onPress: pressed = "theme"; onRelease: pressed = ""; scale: pressed == "theme" ? 0.95 : 1; animate scale: spring(0.45, 500); onTap: launcher("style"); Tile { g: ""; label: "Theme"; note: sys.theme ?? "" } }
+      }
+      Row {
+        gap: 12
+        align: center
+        padding: [8, 0]
+        Ic { g: ""; sz: 20; tint: muted }
+        Slider { value: v.level; onChange: volume(value); color: primary; track: alpha(primary, 0.2); weight: 1 }
+      }
+    }
+  }
+
+  component Notifications() {
+    Column {
+      gap: 12; padding: 12; background: container; radius: 28; fill: width
+      Row {
+        gap: 10
+        align: center
+        padding: [6, 2]
+        Ic { g: ""; sz: 20; tint: primary }
+        Text { text: "Notifications"; font: inter; fontSize: 15; fontWeight: 600; weight: 1 }
+        if n.available && clearable > 0 {
+          Text { text: "Clear all"; font: inter; fontSize: 12; fontWeight: 600; color: primary; padding: [12, 5]; background: primaryContainer; radius: 12; onTap: { haptic(); notification("clear") } }
+        }
+        if n.available && n.count > 0 {
+          Text { text: "${n.count}"; font: inter; fontSize: 12; fontWeight: 700; color: onPrimary; padding: [9, 3]; background: primary; radius: 10 }
+        }
+      }
+      if !n.available {
+        Row {
+          gap: 12
+          align: center
+          padding: [12, 10]
+          background: containerHigh
+          radius: 18
+          onTap: notification("open", "")
+          Text { text: "Allow notification access to see them here"; font: inter; fontSize: 13; color: muted; weight: 1 }
+          Ic { g: ""; sz: 20; tint: muted }
+        }
+      } else if n.count == 0 {
+        Column {
+          gap: 4
+          align: center
+          padding: [0, 14]
+          Ic { g: ""; sz: 30; tint: primary }
+          Text { text: "All caught up"; font: inter; fontSize: 13; color: muted; align: center }
+        }
+      } else {
+        Column {
+          gap: 4
+          // Newest first. Tap opens one; swipe it sideways, or hold it, to dismiss it. Its own buttons sit under it, and one
+          // that answers (Reply) opens a field for the text.
+          for it in n.items ?? [] key it.key {
+            Column {
+              fill: width
+              gap: 6
+              padding: [12, 10]
+              background: containerHigh
+              radius: 18
+              visible: it.key != swiped
+              offset: [dragging == it.key ? dragX : 0, 0]
+              animate offset: spring(0.8, 400)
+              opacity: dragging == it.key ? max(0.2, 1 - abs(dragX) / sw) : 1
+              drag: horizontal
+              onDrag: {
+                if it.clearable {
+                  dragging = it.key
+                  dragX = dragX + dx
+                }
+              }
+              onDragEnd: {
+                if dragging == it.key && (abs(dragX) > sw / 3 || abs(vx) > 1000 && sign(vx) == sign(dragX)) {
+                  haptic()
+                  swiped = it.key
+                  notification("dismiss", it.key)
+                }
+                dragging = ""
+                dragX = 0
+              }
+              Row {
+                fill: width
+                gap: 12
+                align: center
+                onTap: notification("open", it.key)
+                onLongPress: {
+                  if it.clearable {
+                    haptic()
+                    swiped = it.key
+                    notification("dismiss", it.key)
+                  }
+                }
+                Box {
+                  size: 36
+                  align: center
+                  background: primaryContainer
+                  radius: 18
+                  Image { src: it.icon; size: 22 }
+                }
+                Column {
+                  gap: 0
+                  weight: 1
+                  Text { text: it.title; font: inter; fontSize: 14; fontWeight: 600; maxLines: contains(open, it.key) ? 4 : 1 }
+                  if it.text != "" {
+                    Text { text: it.text; font: inter; fontSize: 12; color: muted; maxLines: contains(open, it.key) ? 40 : 2 }
+                  }
+                }
+                Column {
+                  gap: 2
+                  align: center
+                  Text { text: fmtAgo(it.time, now); font: inter; fontSize: 11; color: muted; maxLines: 1 }
+                  // Opens it out to its whole text, and folds it back; only where there's more to show.
+                  if len(it.text ?? "") > 60 || len(it.title ?? "") > 28 {
+                    Box {
+                      size: 30
+                      align: center
+                      radius: 15
+                      background: contains(open, it.key) ? primaryContainer : transparent
+                      animate background: tween(200ms, "ease")
+                      onTap: { haptic(); open = contains(open, it.key) ? open.filter(k => k != it.key) : flatten([open, [it.key]]) }
+                      Text { text: ""; font: mi; fontSize: 22; color: muted; align: center; rotation: contains(open, it.key) ? 180 : 0; animate rotation: spring(0.7, 300) }
+                    }
+                  }
+                }
+              }
+              if len(it.actions ?? []) > 0 {
+                Flow {
+                  gap: 6
+                  padding: [48, 0, 0, 0]
+                  for ac, i in it.actions {
+                    Text {
+                      text: ac.title
+                      font: inter
+                      fontSize: 12
+                      fontWeight: 600
+                      color: replying == it.key && ac.reply ? onPrimary : primary
+                      maxLines: 1
+                      padding: [12, 6]
+                      background: replying == it.key && ac.reply ? primary : primaryContainer
+                      radius: 14
+                      onTap: {
+                        haptic()
+                        if ac.reply {
+                          replying = replying == it.key ? "" : it.key
+                        } else {
+                          notification("action", it.key, i)
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+              if replying == it.key {
+                Input {
+                  fill: width
+                  padding: [48, 0, 0, 0]
+                  placeholder: "Reply to ${it.title}"
+                  clear: true
+                  onSubmit: {
+                    notification("reply", it.key, value)
+                    replying = ""
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if wide {
+    Row {
+      gap: 12
+      fill: true
+      padding: [16, 12]
+      Column {
+        gap: 12
+        weight: 1
+        scroll: true
+        Box {
+          fill: width
+          opacity: age > 0.0 ? 1 : 0
+          offset: [0, age > 0.0 ? 0 : -24]
+          animate opacity: tween(age > 0.02 ? 300ms : 1ms, "out")
+          animate offset: spring(0.75, 220)
+          Header { }
+        }
+        Box {
+          fill: width
+          opacity: age > 0.08 ? 1 : 0
+          offset: [0, age > 0.08 ? 0 : -24]
+          animate opacity: tween(age > 0.02 ? 300ms : 1ms, "out")
+          animate offset: spring(0.75, 220)
+          Quick { }
+        }
+      }
+      Column {
+        gap: 12
+        weight: 1
+        scroll: true
+        Box {
+          fill: width
+          opacity: age > 0.16 ? 1 : 0
+          offset: [0, age > 0.16 ? 0 : -24]
+          animate opacity: tween(age > 0.02 ? 300ms : 1ms, "out")
+          animate offset: spring(0.75, 220)
+          Notifications { }
+        }
+      }
+    }
+  } else {
+    Column {
+      gap: 12
+      fill: true
+      scroll: true
+      padding: [16, 12]
+      Box {
+        fill: width
+        opacity: age > 0.0 ? 1 : 0
+        offset: [0, age > 0.0 ? 0 : -24]
+        animate opacity: tween(age > 0.02 ? 300ms : 1ms, "out")
+        animate offset: spring(0.75, 220)
+        Header { }
+      }
+      Box {
+        fill: width
+        opacity: age > 0.08 ? 1 : 0
+        offset: [0, age > 0.08 ? 0 : -24]
+        animate opacity: tween(age > 0.02 ? 300ms : 1ms, "out")
+        animate offset: spring(0.75, 220)
+        Quick { }
+      }
+      Box {
+        fill: width
+        opacity: age > 0.16 ? 1 : 0
+        offset: [0, age > 0.16 ? 0 : -24]
+        animate opacity: tween(age > 0.02 ? 300ms : 1ms, "out")
+        animate offset: spring(0.75, 220)
+        Notifications { }
+      }
+      Spacer { height: 8 }
+    }
+  }
+}

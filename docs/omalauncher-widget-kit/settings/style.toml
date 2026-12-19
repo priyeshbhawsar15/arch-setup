@@ -1,0 +1,21 @@
+# The launcher's style. The Style menu writes it too; settings left out have
+# their default, and defaults.toml next to this file lists them all.
+# Changes show on the phone within a second; errors.txt says what was ignored.
+
+version = 1
+theme = "void"
+
+[home]
+recent-apps = false
+# Open on (and Home returns to) the second Guide page (weather, events, tasks): four faces sit left of the first
+# tiles page (the 3D room is merged into Guide page 1), so -3 is Guide page 1 and -2 Guide page 2.
+home-page = -2
+
+[widgets]
+frost = true
+
+[corners]
+scale = 0.5
+
+[gestures]
+swipe-down = "dash-panel.owl"
