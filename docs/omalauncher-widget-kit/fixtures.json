@@ -1,0 +1,651 @@
+{
+  "instructions": "Synthetic data. Use UTC and the supplied now. Replace whole top-level sources for each scenario. Stub all actions. Values are for testing individual states, independent of screenshots.",
+  "baseline": {
+    "now": 1797692520,
+    "hr": {
+      "ok": true,
+      "room": 28.1,
+      "humidity": 61,
+      "outside": 25,
+      "condition": "cloudy",
+      "ready": {
+        "lights": true,
+        "mood": true,
+        "fan": true,
+        "ac": true,
+        "night": true,
+        "ac_display": true,
+        "led_plug": false
+      },
+      "lights": true,
+      "top1": true,
+      "top2": false,
+      "tube": true,
+      "mood": {
+        "on": true,
+        "pct": 50,
+        "count": 2,
+        "br": 0.5,
+        "rgb": [
+          150,
+          80,
+          255
+        ]
+      },
+      "fan": false,
+      "ac": {
+        "on": false,
+        "target": 24,
+        "display": true,
+        "mode": "cool",
+        "fan": "auto",
+        "swing": "V0",
+        "preset": "none"
+      },
+      "pc": {
+        "on": true,
+        "os": "linux",
+        "watts": 111
+      }
+    },
+    "room": {
+      "ok": true,
+      "now": 28.1,
+      "pts": [
+        {
+          "t": 1797681720,
+          "v": 26.6
+        },
+        {
+          "t": 1797683520,
+          "v": 26.85
+        },
+        {
+          "t": 1797685320,
+          "v": 27.1
+        },
+        {
+          "t": 1797687120,
+          "v": 27.35
+        },
+        {
+          "t": 1797688920,
+          "v": 27.6
+        },
+        {
+          "t": 1797690720,
+          "v": 27.85
+        },
+        {
+          "t": 1797692520,
+          "v": 28.1
+        }
+      ]
+    },
+    "wx": {
+      "current_condition": [
+        {
+          "temp_C": "28",
+          "temp_F": "82",
+          "FeelsLikeC": "28",
+          "FeelsLikeF": "82",
+          "weatherCode": "119",
+          "weatherDesc": [
+            {
+              "value": "Cloudy"
+            }
+          ],
+          "weatherIconUrl": [
+            {
+              "value": ""
+            }
+          ],
+          "winddir16Point": "ENE",
+          "windspeedKmph": "9",
+          "windspeedMiles": "6",
+          "humidity": "44",
+          "precipMM": "0.0",
+          "precipInches": "0",
+          "uvIndex": "5",
+          "pressure": "1016",
+          "pressureInches": "30",
+          "visibility": "10",
+          "visibilityMiles": "6"
+        }
+      ],
+      "nearest_area": [
+        {
+          "areaName": [
+            {
+              "value": "Sample City"
+            }
+          ],
+          "country": [
+            {
+              "value": "Demo"
+            }
+          ],
+          "latitude": "0",
+          "longitude": "0"
+        }
+      ],
+      "weather": [
+        {
+          "date": "2026-12-19",
+          "astronomy": [
+            {
+              "sunrise": "06:40 AM",
+              "sunset": "05:46 PM",
+              "moon_phase": "Waxing Gibbous",
+              "moon_illumination": "68"
+            }
+          ],
+          "mintempC": "18",
+          "maxtempC": "28",
+          "mintempF": "64",
+          "maxtempF": "82",
+          "hourly": [
+            {
+              "time": "0",
+              "tempC": "19",
+              "tempF": "66",
+              "chanceofrain": "9",
+              "weatherCode": "119"
+            },
+            {
+              "time": "300",
+              "tempC": "18",
+              "tempF": "64",
+              "chanceofrain": "12",
+              "weatherCode": "119"
+            },
+            {
+              "time": "600",
+              "tempC": "18",
+              "tempF": "64",
+              "chanceofrain": "13",
+              "weatherCode": "119"
+            },
+            {
+              "time": "900",
+              "tempC": "22",
+              "tempF": "72",
+              "chanceofrain": "10",
+              "weatherCode": "119"
+            },
+            {
+              "time": "1200",
+              "tempC": "27",
+              "tempF": "81",
+              "chanceofrain": "9",
+              "weatherCode": "119"
+            },
+            {
+              "time": "1500",
+              "tempC": "28",
+              "tempF": "82",
+              "chanceofrain": "7",
+              "weatherCode": "119"
+            },
+            {
+              "time": "1800",
+              "tempC": "25",
+              "tempF": "77",
+              "chanceofrain": "3",
+              "weatherCode": "119"
+            },
+            {
+              "time": "2100",
+              "tempC": "22",
+              "tempF": "72",
+              "chanceofrain": "6",
+              "weatherCode": "119"
+            }
+          ]
+        },
+        {
+          "date": "2026-12-20",
+          "astronomy": [
+            {
+              "sunrise": "06:40 AM",
+              "sunset": "05:46 PM",
+              "moon_phase": "Waxing Gibbous",
+              "moon_illumination": "68"
+            }
+          ],
+          "mintempC": "19",
+          "maxtempC": "29",
+          "mintempF": "66",
+          "maxtempF": "84",
+          "hourly": [
+            {
+              "time": "0",
+              "tempC": "21",
+              "tempF": "70",
+              "chanceofrain": "9",
+              "weatherCode": "119"
+            },
+            {
+              "time": "300",
+              "tempC": "19",
+              "tempF": "66",
+              "chanceofrain": "12",
+              "weatherCode": "119"
+            },
+            {
+              "time": "600",
+              "tempC": "19",
+              "tempF": "66",
+              "chanceofrain": "13",
+              "weatherCode": "119"
+            },
+            {
+              "time": "900",
+              "tempC": "24",
+              "tempF": "75",
+              "chanceofrain": "10",
+              "weatherCode": "119"
+            },
+            {
+              "time": "1200",
+              "tempC": "28",
+              "tempF": "82",
+              "chanceofrain": "9",
+              "weatherCode": "119"
+            },
+            {
+              "time": "1500",
+              "tempC": "29",
+              "tempF": "84",
+              "chanceofrain": "7",
+              "weatherCode": "119"
+            },
+            {
+              "time": "1800",
+              "tempC": "26",
+              "tempF": "79",
+              "chanceofrain": "3",
+              "weatherCode": "119"
+            },
+            {
+              "time": "2100",
+              "tempC": "22",
+              "tempF": "72",
+              "chanceofrain": "6",
+              "weatherCode": "119"
+            }
+          ]
+        },
+        {
+          "date": "2026-12-21",
+          "astronomy": [
+            {
+              "sunrise": "06:40 AM",
+              "sunset": "05:46 PM",
+              "moon_phase": "Waxing Gibbous",
+              "moon_illumination": "68"
+            }
+          ],
+          "mintempC": "19",
+          "maxtempC": "29",
+          "mintempF": "66",
+          "maxtempF": "84",
+          "hourly": [
+            {
+              "time": "0",
+              "tempC": "21",
+              "tempF": "70",
+              "chanceofrain": "9",
+              "weatherCode": "119"
+            },
+            {
+              "time": "300",
+              "tempC": "19",
+              "tempF": "66",
+              "chanceofrain": "12",
+              "weatherCode": "119"
+            },
+            {
+              "time": "600",
+              "tempC": "19",
+              "tempF": "66",
+              "chanceofrain": "13",
+              "weatherCode": "119"
+            },
+            {
+              "time": "900",
+              "tempC": "24",
+              "tempF": "75",
+              "chanceofrain": "10",
+              "weatherCode": "119"
+            },
+            {
+              "time": "1200",
+              "tempC": "28",
+              "tempF": "82",
+              "chanceofrain": "9",
+              "weatherCode": "119"
+            },
+            {
+              "time": "1500",
+              "tempC": "29",
+              "tempF": "84",
+              "chanceofrain": "7",
+              "weatherCode": "119"
+            },
+            {
+              "time": "1800",
+              "tempC": "26",
+              "tempF": "79",
+              "chanceofrain": "3",
+              "weatherCode": "119"
+            },
+            {
+              "time": "2100",
+              "tempC": "22",
+              "tempF": "72",
+              "chanceofrain": "6",
+              "weatherCode": "119"
+            }
+          ]
+        }
+      ]
+    },
+    "here": {
+      "available": false,
+      "granted": false
+    },
+    "ot": {
+      "ok": true,
+      "open": [
+        {
+          "area": "WORK",
+          "file": "Sample.md",
+          "text": "Review draft",
+          "prio": 2,
+          "due": "2026-12-19"
+        },
+        {
+          "file": "Reading.md",
+          "text": "Review the weekend reading list",
+          "prio": 0,
+          "area": "PERSONAL"
+        }
+      ]
+    },
+    "cal": {
+      "granted": true,
+      "events": [
+        {
+          "id": "demo-1",
+          "title": "Project review",
+          "start": 1797693720,
+          "end": 1797695520,
+          "allDay": false
+        }
+      ]
+    },
+    "xs": {
+      "running": 1,
+      "sessions": [
+        {
+          "id": "mock",
+          "title": "Design notes",
+          "cwd": "/demo",
+          "mtime": 1797692460,
+          "waiting": false
+        }
+      ]
+    },
+    "cs": [],
+    "ch": [],
+    "plan": {
+      "type": "pro"
+    },
+    "cl": {
+      "limits": [
+        {
+          "kind": "session",
+          "percent": 0
+        },
+        {
+          "kind": "weekly_all",
+          "percent": 97
+        }
+      ]
+    },
+    "gu": {
+      "plan_type": "plus",
+      "rate_limit": {
+        "primary_window": {
+          "used_percent": 50,
+          "limit_window_seconds": 18000,
+          "reset_at": 1797710520
+        },
+        "secondary_window": {
+          "used_percent": 38,
+          "limit_window_seconds": 604800,
+          "reset_at": 1798297320
+        }
+      }
+    },
+    "mp": {
+      "title": "Quiet Morning",
+      "artist": "Example Artist",
+      "available": true,
+      "playing": false,
+      "canSeek": true,
+      "position": 320,
+      "duration": 697,
+      "app": "Player",
+      "art": null
+    },
+    "vol": {
+      "level": 36,
+      "muted": false,
+      "output": {
+        "name": "Speaker"
+      }
+    },
+    "n": {
+      "available": true,
+      "count": 1,
+      "items": [
+        {
+          "key": "demo",
+          "title": "Reminder",
+          "app": "Calendar",
+          "package": "demo.calendar",
+          "text": "Project review",
+          "time": 1797692280,
+          "clearable": true,
+          "actions": []
+        }
+      ]
+    },
+    "dev": {
+      "maker": "Demo",
+      "android": 16,
+      "model": "Sample",
+      "sdk": 36
+    },
+    "sys": {
+      "locale": "en-GB",
+      "timezone": "UTC",
+      "theme": "Void",
+      "uptime": 172800,
+      "apps": 87,
+      "launcher": "1.22.0",
+      "kernel": "6.6.118-demo",
+      "cpu": {
+        "soc": "Demo",
+        "cores": 8,
+        "abi": "arm64-v8a"
+      },
+      "memory": {
+        "used": 6442450944,
+        "total": 8589934592
+      },
+      "storage": {
+        "used": 68719476736,
+        "total": 137438953472
+      },
+      "display": {
+        "width": 1080,
+        "height": 2354,
+        "hz": 60,
+        "dpi": 408
+      }
+    },
+    "bat": {
+      "level": 15,
+      "status": "on battery"
+    }
+  },
+  "scenarios": {
+    "loading": {
+      "hr": null,
+      "wx": null,
+      "ot": null
+    },
+    "offline": {
+      "hr": {
+        "ok": false,
+        "err": "Unavailable"
+      },
+      "wx": {},
+      "ot": {
+        "ok": true,
+        "stale": true,
+        "open": [
+          {
+            "area": "WORK",
+            "file": "Sample.md",
+            "text": "Review draft",
+            "prio": 2,
+            "due": "2026-12-19"
+          }
+        ]
+      }
+    },
+    "permissions": {
+      "n": {
+        "available": false
+      },
+      "mp": {
+        "available": false
+      },
+      "cal": {
+        "granted": false,
+        "events": []
+      }
+    },
+    "empty": {
+      "n": {
+        "available": true,
+        "count": 0,
+        "items": []
+      },
+      "mp": {
+        "available": true,
+        "title": ""
+      },
+      "ot": {
+        "ok": true,
+        "open": []
+      }
+    },
+    "readonly": {
+      "mp": {
+        "title": "Quiet Morning",
+        "artist": "Example Artist",
+        "available": true,
+        "playing": true,
+        "canSeek": false,
+        "position": 320,
+        "duration": 697,
+        "app": "Player",
+        "art": null
+      },
+      "n": {
+        "available": true,
+        "count": 1,
+        "items": [
+          {
+            "key": "demo",
+            "title": "Reminder",
+            "app": "Calendar",
+            "package": "demo.calendar",
+            "text": "Project review",
+            "time": 1797692280,
+            "clearable": false,
+            "actions": []
+          }
+        ]
+      }
+    },
+    "pcChanged": {
+      "hr": {
+        "ok": true,
+        "room": 28.1,
+        "humidity": 61,
+        "outside": 25,
+        "condition": "cloudy",
+        "ready": {
+          "lights": true,
+          "mood": true,
+          "fan": true,
+          "ac": true,
+          "night": true,
+          "ac_display": true,
+          "led_plug": false
+        },
+        "lights": true,
+        "top1": true,
+        "top2": false,
+        "tube": true,
+        "mood": {
+          "on": true,
+          "pct": 50,
+          "count": 2,
+          "br": 0.5,
+          "rgb": [
+            150,
+            80,
+            255
+          ]
+        },
+        "fan": false,
+        "ac": {
+          "on": false,
+          "target": 24,
+          "display": true,
+          "mode": "cool",
+          "fan": "auto",
+          "swing": "V0",
+          "preset": "none"
+        },
+        "pc": {
+          "on": true,
+          "os": "windows",
+          "watts": 96
+        }
+      }
+    },
+    "usage": {
+      "gu": {
+        "plan_type": "plus",
+        "rate_limit": {
+          "primary_window": {
+            "used_percent": 90,
+            "limit_window_seconds": 18000,
+            "reset_at": 1797710520
+          }
+        }
+      },
+      "cl": {
+        "error": "offline"
+      }
+    }
+  }
+}

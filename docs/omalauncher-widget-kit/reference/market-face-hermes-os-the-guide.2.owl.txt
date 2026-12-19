@@ -1,0 +1,819 @@
+face "the guide when" {
+  // The Guide, page two of four, in the look of the Guide's own screen in the 2005 film: a flat colour field with
+  // film grain under a mustard band, a breadcrumb of overlapping pills in the band, menu bars that run in from the left
+  // edge with a darker knob at their end, and flat cut-paper pictograms in cream. Everything moves a little: the grain,
+  // the sky, the bars, a book sliding down the chart.
+  // This page, WHEN: the time and the date, the sky today with the sun or the moon on its path and the weather in it,
+  // the next day's temperatures as a chart, and the next events and the alarm as menu bars.
+  // The other pages: face.owl (WHERE: the index, apps and switches), page-3.owl (WHO: the coding agents) and
+  // page-4.owl (WHAT: music and notifications). The tabs at the foot show which page this is.
+
+  meta { owl: 29 }
+
+  source now = clock every 5s
+  source bat = android.battery
+  source apps = android.apps
+  // The phone's region, for °F or °C.
+  source sys = android.system every 1h
+  source alarm = android.alarm
+  source cal = android.calendar
+  // The weather where the phone is: its approximate location (to two decimals, about a kilometre), or, until
+  // that's known or if location is off, where the phone's connection says it is (wttr.in's guess from the IP,
+  // which on mobile data can be a far-off city). Null while the location source starts, so it doesn't fetch the
+  // IP's weather first.
+  state homeFallback = true persist
+  source here = android.location
+  source wx = http(
+    here == null ? null
+    : here.available ? "https://wttr.in/${fixed(here.lat, 2)},${fixed(here.lon, 2)}?format=j1"
+    : homeFallback ? "https://wttr.in/ExampleCity?format=j1" : "https://wttr.in/?format=j1"
+  ) every 30m timeout 15s json
+  // The room's temperature over the last 24 hours, from Home Assistant through ~/.local/bin/ha-room-temp (which
+  // keeps the token in ~/.config/homeassistant/env, out of this file): {ok, now, pts: [{t, v}]}, half-hourly.
+  // The outside temperature hour by hour, yesterday's as measured and the next day's as forecast, for the chart's
+  // outside line across the whole of it (wttr has no past hours). At the phone's place, else wttr's.
+  let omLat = here.available ? here.lat : num(wx.nearest_area[0].latitude, null)
+  let omLon = here.available ? here.lon : num(wx.nearest_area[0].longitude, null)
+  source om = http(omLat == null || omLon == null ? null : "https://api.open-meteo.com/v1/forecast?latitude=${fixed(omLat, 2)}&longitude=${fixed(omLon, 2)}&hourly=temperature_2m,precipitation_probability&past_days=1&forecast_days=2&timezone=auto&timeformat=unixtime") every 30m timeout 15s json
+  // Every 10 minutes; but while Home Assistant can't be reached, again every minute (roomTry changes the command,
+  // which runs it again), so the room line comes back soon after Home Assistant does.
+  state roomTry = 0
+  every 60s { if room != null && room.ok != true { roomTry = roomTry + 1 } }
+  source room = cmd("$HOME/.local/bin/ha-room-temp # try ${roomTry}") every 10m timeout 30s json
+
+  statusBar: true
+  edge: true
+  padding: 0
+  // The grain changes twelve times a second and the pictograms drift: twenty frames are plenty.
+  let pageId = 1
+  // The file initializes pages when loaded. A revisioned update also reaches live pages
+  // immediately even when a launcher file observer misses an atomic replacement.
+  source styleFile = file("~/.config/omalauncher/guide-prefs.json") json
+  state stylePush = {}
+  state styleRequest = ""
+  state styleFlight = ""
+  state styleReply = ""
+  state styleError = false
+  let opts = (stylePush.rev ?? 0) > (styleFile.rev ?? 0) ? stylePush : styleFile
+  let paletteChoice = contains(["pastel","black","theme"],styleRequest) ? styleRequest : (opts.palette ?? "pastel")
+  when styleRequest != "" && styleFlight == "" {
+    styleError = false
+    styleFlight = styleRequest
+    let toggleMode = contains(["minimal","saver"],styleRequest)
+    styleReply = run("$HOME/.local/bin/guide-action ${sh(toggleMode ? styleRequest : "palette")} ${sh(toggleMode ? "toggle" : styleRequest)} ${pageId} || echo error-$(date +%s%N)")
+  }
+  on styleReply {
+    styleError = !startsWith(value,"{")
+    if !styleError {
+      let answer = parseJson(value)
+      if (answer.rev ?? 0) >= (stylePush.rev ?? 0) { stylePush = answer }
+    }
+    if styleRequest == styleFlight { styleRequest = "" }
+    styleFlight = ""
+  }
+  source sysModes = android.modes
+  source recentKeys = android.recent
+  let saving = opts.saver == true || sysModes.saver == true
+  let minimal = opts.minimal == true
+  let oled = paletteChoice == "black"
+  let themed = paletteChoice == "theme"
+  // A dark base even if a light system palette is selected.
+  let paperC = oled ? #000000 : themed ? mix(mix(#030306,background,0.15),accent,0.13) : [#784A40,#354E6B,#275D54,#3E385D][pageId]
+  let typeC = themed ? mix(#F5F3FB, foreground, 0.10) : oled ? #EFEFF2 : [#FFF1E4,#F5F1E9,#F1F7ED,#F8F1FF][pageId]
+  let toneC = themed ? mix(accent,#FFFFFF,0.57) : [#FFD4AD,#BDDFFF,#AEEAD3,#D9C7FF][pageId]
+  let panelC = oled ? #131417 : themed ? mix(paperC,toneC,0.085) : [#5B3731,#263D58,#1B453F,#302A4D][pageId]
+  let activeC = themed || oled ? mix(panelC,toneC,0.18) : [#845145,#405B7C,#2C675E,#584D78][pageId]
+  let quietC = mix(typeC,paperC,0.16)
+  let cabin = "https://raw.githubusercontent.com/google/fonts/main/ofl/cabin/Cabin%5Bwdth,wght%5D.ttf"
+  let W = tileWidth ?? 420
+  let H = tileHeight ?? 933
+  let wide = W > H
+  let topGap = max(screenTop,24) + 10
+  let tabsH = 84
+  // Keep the dock steady when the gesture bar hides. Respect larger insets and the keyboard.
+  let dockInset = max(16, screenInset)
+  let bodyH = H - topGap - tabsH - dockInset
+  let cardWidth = W - screenLeft - screenRight
+  let cream = typeC
+  let label = toneC
+  let gold = #F5C492
+  let ink = #090913
+  let violet = panelC
+  let indigo = panelC
+  let crimson = #852D42
+  let plum = mix(panelC,crimson,0.5)
+  let cobalt = panelC
+  let amber = #E6A77D
+  let leaf = #6CC5A3
+  let aqua = #74CFBF
+  let teal = paperC
+  let navy = #15223D
+  let rasp = paperC
+  state pane = ""
+  state dockFolder = -1
+  let presets = [{k:"pastel",t:"Dark pastel"},{k:"black",t:"AMOLED black"},{k:"theme",t:"Follow theme"}]
+  source favFolders = file("~/.config/omalauncher/fav-folders.json") json
+  source favDrawer = android.drawer
+  let folders = (favFolders == "" ? [] : (favFolders ?? [])).take(4).map(f => {name: f.name, apps: flatten((f.apps ?? []).map(k => (favDrawer.apps ?? []).filter(a => a.key == k || a.key == "a:" + k).take(1)))})
+  let gKey = "a:com.google.android.googlequicksearchbox/.SearchActivity"
+  state googleSc = []
+  on favDrawer first { googleSc = shortcuts("a:com.google.android.googlequicksearchbox/.SearchActivity") }
+  let gSearch = (googleSc ?? []).find(x => lower(x.name ?? "") == "search")
+  let gVoice = (googleSc ?? []).find(x => lower(x.name ?? "").indexOf("voice") >= 0)
+  let shortcutsDock = [{t:folders[0].name ?? "Social",i:0},{t:folders[1].name ?? "Work",i:1},{t:"Camera",i:4},{t:"Google",i:5},{t:"Brave",i:6},{t:folders[2].name ?? "Spend",i:2},{t:folders[3].name ?? "Life",i:3}]
+  component Txt(t, sz = 16, col = typeC, wt = 500) {
+    Text { text:t; font:cabin; fontSize:sz; color:col; fontWeight:wt; maxLines:1 }
+  }
+  component Caption(t,note = "") {
+    Row { fill:width; align:center; gap:6
+      Txt { t:t; sz:13; col:toneC; wt:700; weight:1 }
+      Txt { t:note; sz:13; col:quietC }
+    }
+  }
+  component Key(t, lit = false) {
+    Box { fill:width; height:46; radius:20; background:lit ? activeC : panelC; align:center
+      Text { text:t; font:cabin; fontSize:15; fontWeight:600; color:typeC; maxLines:1; align:center }
+    }
+  }
+  component Link(t,note = "›") {
+    Row { fill:width; height:54; padding:[16,0,16,0]; gap:8; radius:20; background:panelC; align:center
+      Txt { t:t; sz:17; wt:600; weight:1 }
+      Txt { t:note; col:quietC; sz:14 }
+    }
+  }
+  component StyleButton() {
+    Box { width:76; height:44; align:end; onTap:{ haptic(); pane = "Style" }
+      Row { align:center; gap:6
+        Canvas { size:18; circle(9,9,7.6,stroke:toneC,width:1.5); arc(9,9,5.6,0,180,fill:toneC) }
+        Txt { t:"Style"; sz:15; col:toneC; wt:600 }
+      }
+    }
+  }
+  component Visitor() {
+    Canvas {
+      width:44; height:32
+      let catCol = mix(#000000,toneC,0.12)
+      let u = saving ? 0 : sin(time*2)*3
+      path([[25,24],[34,24],[38,21],[38+u,14]],stroke:catCol,width:4,cap:round)
+      rect(10,13,21,15,radius:7,fill:catCol)
+      path([[6,15],[5,4],[11,8],[17,8],[22,4],[21,15]],closed:true,fill:catCol)
+      circle(13.5,15,8,fill:catCol)
+      for x in [10,17] { circle(x,14,1.3,fill:#FCD282) }
+      rect(10,21,9,2,fill:#CC795E,radius:1)
+    }
+  }
+  component Title(t) {
+    Row { fill:width; align:center; padding:[24+screenLeft,0,24+screenRight,0]
+      Txt { t:t; sz:30; wt:600; weight:1 }
+      if pageId>=2 && !saving && !minimal && floor(now/180)%5 == pageId { Visitor { } }
+      StyleButton { }
+    }
+  }
+  component DockMark(i) {
+    Canvas { size:26
+      if i == 0 {
+        circle(10,8,4,stroke:typeC,width:1.8)
+        arc(10,23,8,270,180,stroke:typeC,width:1.8,cap:round)
+        path([[17,5],[20,7],[20,10],[17,12]],stroke:typeC,width:1.8,cap:round)
+        path([[19,15],[22,18],[24,22]],stroke:typeC,width:1.8,cap:round)
+      } else if i == 1 {
+        rect(2,7,22,16,radius:3,stroke:typeC,width:1.8)
+        path([[9,7],[9,4],[17,4],[17,7]],stroke:typeC,width:1.8)
+        line(2,14,24,14,stroke:typeC,width:1.8)
+        rect(11,12,4,4,radius:1,fill:typeC)
+      } else if i == 2 {
+        rect(2,5,22,16,radius:3,stroke:typeC,width:1.8)
+        rect(2,9,22,3,fill:typeC)
+        line(6,17,11,17,stroke:typeC,width:2)
+      } else if i == 3 {
+        path([[13,23],[4,14],[2,10],[3,6],[6,4],[9,4],[13,7],[17,4],[20,4],[23,6],[24,10],[22,14],[13,23]],stroke:typeC,width:1.8,cap:round)
+      } else if i == 4 {
+        rect(2,7,22,15,radius:3,stroke:typeC,width:1.8)
+        path([[8,7],[10,4],[16,4],[18,7]],stroke:typeC,width:1.8)
+        circle(13,14.5,4.2,stroke:typeC,width:1.8)
+      } else if i == 5 {
+        circle(11,11,8,stroke:typeC,width:2)
+        line(17,17,23,23,stroke:typeC,width:2.3,cap:round)
+      } else {
+        circle(13,13,10.5,stroke:typeC,width:1.8)
+        path([[8,18],[11,11],[18,8],[15,15]],closed:true,stroke:typeC,width:1.8)
+      }
+    }
+  }
+  component Tabs(here) {
+    Column { height:tabsH; fill:width; gap:0; align:center
+      Box { width:88; height:22; align:center; onTap:{ haptic(); pane = "Shortcuts" }
+        Box { width:35; height:4; radius:2; background:alpha(typeC,0.32) }
+      }
+      if minimal {
+        Box { height:48; width:158; onTap:{ haptic(); pane = "Shortcuts" }; Key { t:"Shortcuts  ↑" } }
+      } else {
+        Row { fill:width; gap:0; padding:[6+screenLeft,0,6+screenRight,0]
+          for s in shortcutsDock {
+            Column { weight:1; align:center; gap:6; height:58; justify:center
+              onTap:{
+                haptic()
+                if s.i < 4 { dockFolder = s.i; pane = s.t }
+                else if s.i == 4 { androidApp("com.oplus.camera") }
+                else if s.i == 5 { open(gSearch.key ?? gKey) }
+                else { androidApp("com.brave.browser") }
+              }
+              onLongPress:{ haptic(); if s.i == 5 { open(gVoice.key ?? gKey) } else { pane = "Shortcuts" } }
+              DockMark { i:s.i }
+              Text { fill:width; height:16; text:capitalize(lower(s.t)); font:cabin; fontSize:11.5; color:quietC; align:center; fontWeight:600; maxLines:1 }
+            }
+          }
+        }
+      }
+    }
+  }
+  component CommonMenu() {
+    if pane == "Style" {
+      Caption { t:"ALL FOUR PAGES"; note:styleError ? "Save failed · try again" : styleFlight != "" ? "Saving…" : "" }
+      for choice in presets {
+        Box { fill:width; onTap:{ haptic(); styleRequest = choice.k }
+          Link { t:choice.t; note:paletteChoice == choice.k ? "✓" : "" }
+        }
+      }
+      Box { fill:width; onTap:{ haptic(); styleRequest = "minimal" }
+        Link { t:"Distraction-free"; note:minimal ? "On" : "Off" } }
+      Box { fill:width; onTap:{ haptic(); styleRequest = "saver" }
+        Link { t:"Battery saver"; note:sysModes.saver ? (opts.saver ? "On + Android" : "Android only") : saving ? "On" : "Off" } }
+      Box { fill:width; onTap:pane = "Shortcuts"; Link { t:"More shortcuts" } }
+      Box { fill:width; onTap:{ pane = ""; launcher("style") }; Link { t:"Launcher theme" } }
+    } else if pane == "Shortcuts" || dockFolder >= 0 {
+      if pane == "Shortcuts" {
+        Row { fill:width; gap:6
+          for f,i in folders {
+            Box { weight:1; onTap:{ dockFolder = i; pane = f.name }; Key { t:capitalize(lower(f.name)) } }
+          }
+        }
+        Row { fill:width; gap:6
+          Box { weight:1; onTap:{ pane = ""; androidApp("com.oplus.camera") }; Key { t:"Camera" } }
+          Box { weight:1; onTap:{ pane = ""; open(gSearch.key ?? gKey) }; onLongPress:open(gVoice.key ?? gKey); Key { t:"Google" } }
+          Box { weight:1; onTap:{ pane = ""; androidApp("com.brave.browser") }; Key { t:"Brave" } }
+        }
+        Caption { t:"RECENT" }
+      }
+      for rr in chunk(pane == "Shortcuts" ? (recentKeys ?? []).take(9) : folders[dockFolder].apps ?? [],3) {
+        Row { fill:width; gap:8
+          for appItem in rr {
+            Column { weight:1; gap:6; align:center; padding:5
+              onTap:{ haptic(); pane = ""; dockFolder = -1; open(appItem.key) }
+              Image { size:42; src:appItem.icon; label:appItem.name }
+              Text { fill:width; align:center; text:appItem.name; font:cabin; fontSize:13; fontWeight:500; color:typeC; maxLines:1 }
+            }
+          }
+        }
+      }
+      if pane == "Shortcuts" { Box { fill:width; onTap:{ pane = ""; launcher("drawer") }; Link { t:"App drawer" } } }
+    }
+  }
+  fps: saving || minimal ? 2 : 8
+  let region = upper(match(sys.locale ?? "", "[_-]([A-Za-z]{2})")[0] ?? "")
+  let useF = contains(["US", "LR", "MM", "BS", "BZ", "KY", "PW", "FM", "MH"], region)
+  // ---- this page ----
+  let hour = num(fmtTime(now, "H"), 12)
+  let mins = hour * 60 + num(fmtTime(now, "m"), 0)
+  let cur = wx.current_condition[0]
+  let day = wx.weather[0]
+  let place = wx.nearest_area[0].areaName[0].value
+  let code = num(cur.weatherCode, 113)
+  let cloudy = code != 113
+  let overcast = code == 119 || code == 122 || code >= 143
+  let rainy = contains([176, 263, 266, 293, 296, 299, 302, 305, 308, 311, 314, 353, 356, 359, 200, 386, 389], code)
+  let snowy = contains([179, 182, 185, 227, 230, 281, 284, 317, 320, 323, 326, 329, 332, 335, 338, 350, 362, 365, 368, 371, 374, 377, 392, 395], code)
+  let stormy = contains([200, 386, 389, 392, 395], code)
+  let foggy = contains([143, 248, 260], code)
+  // wttr gives "07:16 AM"; as minutes since midnight.
+  let sunT = [day.astronomy[0].sunrise, day.astronomy[0].sunset]
+    .map(s => match(s ?? "", "(\\d+):(\\d+) (AM|PM)"))
+    .map(t => t == null ? null : (num(t[0]) % 12 + (t[2] == "PM" ? 12 : 0)) * 60 + num(t[1]))
+  let rise = sunT[0] ?? 420
+  let set = sunT[1] ?? 1140
+  let isDay = mins >= rise && mins < set
+  // How far along its arc the sun (by day) or the moon (by night) is.
+  let along = isDay ? (mins - rise) / max(set - rise, 1) : ((mins - set + 1440) % 1440) / max(rise + 1440 - set, 1)
+  // The next eight three-hour steps, from today's and the next days' forecasts.
+  let steps = flatten(range(3).map(i => (wx.weather[i].hourly ?? []).map(h => {
+    hr: i * 24 + num(h.time, 0) / 100,
+    t: num(useF ? h.tempF : h.tempC, 0),
+    rain: num(h.chanceofrain, 0)
+  }))).filter(s => s.hr >= hour - 1).take(8)
+  // The chart's time axis, in hours from today's midnight: the last 24 hours (the room) and then the forecast.
+  let hNow = mins / 60
+  let hFrom = hNow - 24
+  let hTo = max(last(steps).hr ?? hNow + 21, hNow + 3)
+  // The outside line on that axis: Open-Meteo's hours from 24 hours ago to the end of the forecast, or, until it
+  // answers, wttr's forecast steps.
+  let omH = om.hourly.time ?? []
+  let outPts = len(omH) > 0
+    ? range(len(omH)).map(i => {h: hNow + (omH[i] - now) / 3600, t: useF ? om.hourly.temperature_2m[i] * 9 / 5 + 32 : om.hourly.temperature_2m[i], rain: num(om.hourly.precipitation_probability[i], 0), w: 1}).filter(p => p.h >= hFrom - 0.5 && p.h <= hTo + 0.5 && p.t != null)
+    : steps.map(s => {h: s.hr, t: s.t, rain: s.rain, w: 3})
+  // The room's readings on that axis (in °F where the page shows °F).
+  let roomPts = (room.ok == true ? room.pts : []).map(p => {h: hNow + (p.t - now) / 3600, t: useF ? p.v * 9 / 5 + 32 : p.v}).filter(p => p.h >= hFrom)
+  let roomNow = room.ok == true ? round(useF ? room.now * 9 / 5 + 32 : room.now) : null
+  let temps = sort(outPts.map(s => s.t) + roomPts.map(p => p.t))
+  let lo = (first(temps) ?? 0) - 1
+  let hi = (last(temps) ?? 10) + 1
+
+  let today = fmtTime(now, "yyyyD")
+  let tomorrow = fmtTime(now + 86400, "yyyyD")
+  let evs = (cal.events ?? []).filter(e => e.end > now).take(4).map(e => {
+    id: e.id,
+    e: e,
+    when: e.start <= now ? "NOW" : e.allDay ? (fmtTime(e.start, "yyyyD") == today ? "TODAY" : fmtTime(e.start, "yyyyD") == tomorrow ? "TMRW" : upper(fmtTime(e.start, "EEE"))) : fmtTime(e.start, "yyyyD") == today ? fmtTime(e.start, "HH:mm") : upper(fmtTime(e.start, "EEE HH:mm")),
+    title: upper(e.title == "" ? "busy" : e.title)
+  })
+  source ot = cmd("$HOME/.local/bin/guide-action tasks") every 10m json timeout 120s
+  let tasks = ot.open ?? []
+  let todayD = fmtTime(now, "yyyy-MM-dd")
+  let tmrwD = fmtTime(now + 86400, "yyyy-MM-dd")
+  let obsidianNote = "obsidian://open?vault=Demo&file=00%20Home%2FTasks"
+  let days = (wx.weather ?? []).take(3)
+  component Sky() {
+    Box {
+    fill: true
+    // Clouds and the saucer drift in from past the edges; clipped here, so they never show on the page beside.
+    clip: true
+    Canvas {
+      fill: true
+      let gy = height - 9
+      let x0 = 40
+      let x1 = width - 40
+      // The arc no higher than it is wide, leaving sky above it for the clouds and the saucer.
+      let ah = min(gy - 34, (width - 80) * 0.36)
+      let bx = lerp(x0, x1, along)
+      let by = gy - sin(along * 3.14159) * ah
+      let phase = ((now/86400 - 10962.76)/29.53059)%1
+      let ground = mix(paperC,toneC,0.12)
+      let nClouds = !cloudy ? 0 : overcast ? 3 : 2
+      // The path, as cream dots, sunrise to sunset.
+      for i in range(29) {
+        circle(lerp(x0, x1, i / 28), gy - sin(i / 28 * 3.14159) * ah, 1.8, fill: alpha(cream, isDay ? 0.55 : 0.3))
+      }
+      if !isDay {
+        for i in range(14) {
+          let sx = 14 + hash(i, 1) * (width - 28)
+          let sy = 10 + hash(i, 2) * (gy - 50)
+          let tw = pow(0.5 + 0.5 * sin(time * (1.1 + hash(i, 3) * 2.2) + i * 1.9), 2)
+          let sl = 2 + 4 * tw
+          line(sx - sl, sy, sx + sl, sy, stroke: alpha(cream, 0.3 + 0.7 * tw), width: 1.6, cap: round)
+          line(sx, sy - sl, sx, sy + sl, stroke: alpha(cream, 0.3 + 0.7 * tw), width: 1.6, cap: round)
+        }
+      }
+      // The saucer: once every 47 seconds it crosses, bobbing.
+      let sp = (time % 47) / 47
+      if sp < 0.22 {
+        let ux = lerp(-40, width + 40, sp / 0.22)
+        let uy = 26 + sin(time * 2.4) * 4
+        circle(ux, uy - 3, 7, fill: alpha(cream, 0.9))
+        rect(ux - 17, uy - 2, 34, 8, radius: 4, fill: gold)
+        for k in range(3) { circle(ux - 9 + k * 9, uy + 2, 1.5, fill: mix(gold, ink, 0.45)) }
+      }
+      if isDay {
+        rotate(time * 10, bx, by) {
+          for k in range(8) {
+            rotate(k * 45, bx, by) { line(bx, by - 21, bx, by - 28, stroke: gold, width: 3.5, cap: round) }
+          }
+        }
+        if min(mins-rise,set-mins) < 60 { circle(bx,by,33,fill:alpha(gold,0.18)) }
+        circle(bx, by, 15 + sin(time * 1.6) * 0.8, fill: gold)
+      } else {
+        circle(bx,by,14,fill:alpha(cream,0.12))
+        path(range(21).map(i => [bx+(phase<0.5 ? 1 : -1)*14*sin(pi*i/20),by+14*cos(pi*i/20)]) + range(21).map(i => [bx+(phase<0.5 ? 1 : -1)*14*cos(2*pi*phase)*sin(pi*i/20),by-14*cos(pi*i/20)]),closed:true,fill:cream)
+      }
+      for i in range(nClouds) {
+        let cw = 54 + hash(i, 4) * 26
+        let cx = (hash(i, 5) * (width + 140) + time * (3 + i * 2.2)) % (width + 140) - 70
+        let cy = 30 + hash(i, 6) * (gy * 0.32)
+        let cc = overcast ? mix(cream, rasp, 0.25) : cream
+        circle(cx - cw * 0.14, cy + 1, cw * 0.2, fill: cc)
+        circle(cx + cw * 0.14, cy + 4, cw * 0.15, fill: cc)
+        rect(cx - cw / 2, cy + 3, cw, 14, radius: 7, fill: cc)
+        if rainy && !snowy {
+          for j in range(5) {
+            let fall = gy - cy - 20
+            let ry = cy + 18 + (time * 70 + hash(i, j, 7) * fall) % fall
+            let rx = cx - cw * 0.34 + j * cw * 0.17 - (ry - cy) * 0.12
+            line(rx, ry, rx - 1.5, ry + 7, stroke: alpha(cream, 0.85), width: 2, cap: round)
+          }
+        }
+        if snowy {
+          for j in range(5) {
+            let fall = gy - cy - 20
+            let ry = cy + 18 + (time * 16 + hash(i, j, 7) * fall) % fall
+            circle(cx - cw * 0.34 + j * cw * 0.17 + sin(time * 1.5 + j) * 4, ry, 2.2, fill: cream)
+          }
+        }
+        if stormy && (time + i * 3) % 7 < 0.18 {
+          path([[cx, cy + 16], [cx - 7, cy + 32], [cx + 1, cy + 32], [cx - 6, cy + 50]], stroke: gold, width: 3, cap: round)
+        }
+      }
+      if foggy {
+        for j in range(3) {
+          let fx = (time * (6 + j * 3) + j * 90) % (width + 160) - 160
+          rect(fx, gy - 16 - j * 13, 150 - j * 20, 5, radius: 2.5, fill: alpha(cream, 0.35))
+        }
+      }
+      // The ground, two trees and the hitchhiker.
+      path([[0,gy]] + range(45).map(i => [width*i/44,gy-8-7*cos(i*0.23)-4*sin(i*0.39)]) + [[width,gy]],closed:true,fill:alpha(toneC,0.1))
+      path([[0,gy]] + range(45).map(i => [width*i/44,gy-6+5*cos(i*0.24)]) + [[width,gy]],closed:true,fill:alpha(toneC,0.17))
+      rect(0, gy, width, height - gy, fill: ground)
+      for k in range(2) {
+        let tx = width * (0.66 + k * 0.1)
+        let sway = sin(time * 0.9 + k * 2) * 1.5
+        line(tx, gy, tx, gy - 16 - k * 6, stroke: mix(ground,toneC,0.55), width: 3)
+        circle(tx + sway, gy - 24 - k * 8, 10 + k * 3, fill: mix(ground,toneC,0.55))
+      }
+      let hx = width * 0.22
+      let lean = sin(time * 1.3) * 1.2
+      circle(hx + lean, gy - 33, 4.6, fill: cream)
+      rect(hx - 4 + lean * 0.5, gy - 27, 8, 15, radius: 3.5, fill: cream)
+      line(hx - 2, gy - 13, hx - 3, gy - 1, stroke: cream, width: 3, cap: round)
+      line(hx + 2, gy - 13, hx + 3, gy - 1, stroke: cream, width: 3, cap: round)
+      // The thumb: the arm out to the road, wagging a little.
+      rotate(-18 + sin(time * 2.2) * 9, hx + 3, gy - 24) {
+        line(hx + 3, gy - 24, hx + 15, gy - 24, stroke: cream, width: 3, cap: round)
+        line(hx + 15, gy - 24, hx + 15, gy - 29, stroke: cream, width: 2.4, cap: round)
+      }
+      // A towel over the shoulder, as every hitchhiker knows.
+      rect(hx - 6 + lean * 0.5, gy - 28, 4, 11, radius: 1.5, fill: gold)
+       }
+  }
+  }
+
+  component Chart() {
+    Canvas {
+      fill: width
+      height: wide ? 140 : 148
+      let n = len(outPts)
+      let gx0 = 46
+      let gx1 = width - 22
+      let gy0 = 34
+      let gy1 = height - 26
+      let cols = 14
+      let rows = 6
+      let cw = (gx1 - gx0) / cols
+      let rh = (gy1 - gy0) / rows
+      let lineC = toneC
+      let px = (gx1 - gx0) / max(hTo - hFrom, 1)
+      let pts = outPts.map(s => [(gx0 + (clamp(s.h, hFrom, hTo) - hFrom) * px), (gy1 - (s.t - lo) / max(hi - lo, 1) * (gy1 - gy0))])
+      let rpts = roomPts.map(p => [(gx0 + (p.h - hFrom) * px), (gy1 - (p.t - lo) / max(hi - lo, 1) * (gy1 - gy0))])
+      let xNow = (gx0 + (hNow - hFrom) * px)
+      // The title on the left, the key on the right: the forecast's line and the room's.
+      text(useF ? "TEMP °F" : "TEMP °C", gx0 - 9, 12, size: 12.5, align: start, font: cabin, fontWeight: 600, letterSpacing: 2.5, color: alpha(cream, 0.9))
+      line(gx1 - 150, 8, gx1 - 134, 8, stroke: lineC, width: 5, cap: round)
+      text("OUTSIDE", gx1 - 128, 12, size: 10.5, align: start, font: cabin, fontWeight: 600, letterSpacing: 1.5, color: alpha(cream, 0.8))
+      line(gx1 - 62, 8, gx1 - 46, 8, stroke: gold, width: 4, cap: round)
+      text(roomNow == null ? "ROOM" : "ROOM ${roomNow}°", gx1 - 40, 12, size: 10.5, align: start, font: cabin, fontWeight: 600, letterSpacing: 1.5, color: gold)
+      for i in range(n) {
+        let rv = outPts[i].rain / 100
+        if rv > 0.05 {
+          rect(pts[i][0] - outPts[i].w * px / 2, gy1 - rv * (gy1 - gy0), outPts[i].w * px, rv * (gy1 - gy0), fill: alpha(cream, 0.16))
+        }
+      }
+      // The past half a little dimmer than what's ahead.
+      rect(gx0, gy0, xNow - gx0, gy1 - gy0, fill: alpha(ink, 0.08))
+      for i in range(cols + 1) { line(gx0 + i * cw, gy0, gx0 + i * cw, gy1, stroke: alpha(cream, 0.12), width: 1) }
+      for j in range(rows + 1) { line(gx0, gy0 + j * rh, gx1, gy0 + j * rh, stroke: alpha(cream, 0.12), width: 1) }
+      // Now, as a line across the grid.
+      line(xNow, gy0 - 4, xNow, gy1 + 7, stroke: cream, width: 2)
+      text("${round(hi - 1)}°", gx0 - 16, gy0 + 4, size: 11, align: end, font: cabin, fontWeight: 600, color: alpha(cream, 0.85))
+      text("${round(lo + 1)}°", gx0 - 16, gy1 - 4, size: 11, align: end, font: cabin, fontWeight: 600, color: alpha(cream, 0.85))
+      // Hours every six along the foot, and NOW where the line is; an hour too close to it gives way.
+      for k in range(ceil(hFrom / 6), floor(hTo / 6) + 1) {
+        let h = k * 6
+        if abs((gx0 + (h - hFrom) * px) - xNow) > 36 {
+          text(pad(((h % 24) + 24) % 24, 2, "0") + ":00", (gx0 + (h - hFrom) * px), gy1 + 18, size: 10.5, align: center, font: cabin, fontWeight: 600, color: alpha(cream, 0.7))
+        }
+      }
+      text("NOW", xNow, gy1 + 18, size: 10.5, align: center, font: cabin, fontWeight: 700, letterSpacing: 1, color: cream)
+      if n > 1 {
+        path(pts, stroke: lineC, width: 3, cap: round)
+      }
+      if len(rpts) > 1 {
+        path(rpts, stroke: gold, width: 4, cap: round)
+        circle(last(rpts)[0], last(rpts)[1], 4.5, fill: gold)
+      } else {
+        text(room == null ? "ASKING HOME ASSISTANT…" : "NO ROOM READINGS", (gx0 + xNow) / 2, (gy0 + gy1) / 2, size: 11, align: center, font: cabin, fontWeight: 600, letterSpacing: 1.5, color: alpha(cream, 0.8))
+      }
+      if n <= 1 {
+        text(wx == null ? "ASKING THE WEATHER…" : "NO FORECAST", (xNow + gx1) / 2, (gy0 + gy1) / 2, size: 13, align: center, font: cabin, fontWeight: 600, letterSpacing: 2, color: cream)
+      }
+    }
+  }
+  state taskArea = "ALL"
+  let evTiles = (!cal.granted ? [{k: "calreq", n: "CALENDAR", t: "ALLOW THE CALENDAR", c: crimson}]
+    : len(evs) == 0 ? [{k: "calopen", n: "CALENDAR", t: "NOTHING PLANNED", c: violet}]
+    : evs.map(ev => {k: "ev", e: ev.e, n: ev.when == "NOW" || ev.when == "TODAY" || ev.when == "TMRW" ? ev.when : upper(fmtTime(ev.e.start, ev.e.allDay ? "EEE d" : "EEE d · HH:mm")), t: ev.e.title == "" ? "Busy" : ev.e.title}))
+  let extraTiles = (alarm.set ? [{k: "clock", n: "ALARM", t: upper(fmtTime(alarm.time, "EEE HH:mm")), c: plum}] : [])
+    + (len(days) == 0 ? [] : [{k: "wx", n: "FORECAST", t: join(days.map(d => upper(fmtTime(parseTime(d.date), "EEE")) + " " + (useF ? d.maxtempF : d.maxtempC) + "°"), "  "), c: cobalt}])
+  let tiles0 = (evTiles + extraTiles).take(4)
+  let tiles = range(len(tiles0)).map(i => merge(tiles0[i], {c: tiles0[i].c ?? panelC}))
+  let tileH = 47
+  // The areas that have tasks, in the vault's order, each with its count; ALL first.
+  let areaNames = ["PERSONAL", "HOMELAB", "PROJECT", "INBOX", "WORK"].filter(a => len(tasks.filter(t => t.area == a)) > 0)
+  let areaChips = [{a: "ALL", l: "TASKS", n: len(tasks)}] + areaNames.map(a => {a: a, l: a, n: len(tasks.filter(t => t.area == a))})
+  let tList = (taskArea == "ALL" ? tasks : tasks.filter(t => t.area == taskArea)).map(t => merge(t, {when: (t.due ?? t.scheduled) == null ? "" : (t.due ?? t.scheduled) < todayD ? "OVERDUE" : (t.due ?? t.scheduled) == todayD ? "TODAY" : (t.due ?? t.scheduled) == tmrwD ? "TMRW" : upper(fmtTime(parseTime((t.due ?? t.scheduled) + "T12:00:00"), "EEE d"))}))
+  let taskLineH = 44
+
+  component EvTile(r) {
+    Box {
+      weight: 1
+      height: tileH
+      radius: 14
+      background: r.c
+      padding: [12, 0, 10, 0]
+      align: start
+      onTap: {
+        haptic()
+        if r.k == "ev" { calendar("open", r.e) }
+        else if r.k == "calreq" { calendar("request") }
+        else if r.k == "calopen" { calendar("open") }
+        else if r.k == "clock" { androidApp(alarm.app) }
+        else if r.k == "wx" { url("https://wttr.in/${enc(place ?? "")}") }
+      }
+      Column {
+        fill: width
+        gap: 1
+        Text { text: r.n; font: cabin; fontSize: 10.5; fontWeight: 700; letterSpacing: 1.2; color: alpha(cream, 0.85); maxLines: 1 }
+        Text { text: r.t; font: cabin; fontSize: 13.5; fontWeight: 600; color: label; maxLines: 1 }
+      }
+    }
+  }
+
+  component TaskLine(t) {
+    Row {
+      fill: width
+      height: taskLineH
+      gap: 10
+      align: center
+      padding: [12, 0, 12, 0]
+      onTap: { haptic(); url("obsidian://open?vault=Demo&file=" + enc(t.file)) }
+      // The circle says the priority: highest crimson, high gold, medium cream (filled), none an outline, low faint.
+      Box { size: 14; radius: 7; border: 2; borderColor: t.prio >= 3 ? crimson : t.prio == 2 ? gold : t.prio == 1 ? cream : t.prio < 0 ? alpha(cream, 0.35) : alpha(cream, 0.7); background: t.prio >= 3 ? crimson : t.prio == 2 ? gold : t.prio == 1 ? alpha(cream, 0.85) : transparent }
+      Text { text: t.short ?? t.text; font: cabin; fontSize: 14.5; fontWeight: 500; color: cream; maxLines: 1; weight: 1 }
+      if t.when != "" {
+        Box {
+          width: 18 + len(t.when) * 7
+          height: 20
+          radius: 10
+          align: center
+          background: t.when == "OVERDUE" ? crimson : t.when == "TODAY" ? gold : alpha(ink, 0.25)
+          Text { text: t.when; font: cabin; fontSize: 10; fontWeight: 700; letterSpacing: 1; color: t.when == "TODAY" ? rasp : cream; maxLines: 1; align: center }
+        }
+      } else if taskArea == "ALL" && t.area != "" {
+        Text { text: t.area; font: cabin; fontSize: 10; fontWeight: 700; letterSpacing: 1.2; color: quietC; maxLines: 1 }
+      }
+    }
+  }
+
+  component Planner() {
+    Column {
+      fill: width
+      gap: 8
+      Caption { t: "COMING UP"; note: cal.granted && len(evs) > 0 ? "${len(cal.events)} IN 14 DAYS" : ""; padding: [22 + screenLeft, 0, 22 + screenRight, 0] }
+      Column {
+        fill: width
+        gap: 6
+        padding: [16 + screenLeft, 0, 16 + screenRight, 0]
+        for r in chunk(tiles, 2) {
+          Row {
+            fill: width
+            gap: 6
+            for t in r { EvTile { r: t } }
+            if len(r) == 1 { Spacer { weight: 1 } }
+          }
+        }
+      }
+      Spacer { height: 2 }
+      if ot == null || ot.ok != true || len(tasks) == 0 {
+        Box {
+          fill: width
+          padding: [22 + screenLeft, 0, 22 + screenRight, 0]
+          onTap: { haptic(); if ot != null && ot.ok != true { launcher("settings") } else { url(obsidianNote) } }
+          Caption { t: "TASKS"; note: "OBSIDIAN" }
+        }
+      } else {
+        // A chip an area: tap to show only its tasks, ALL for every one.
+        Row {
+          fill: width
+          gap: 6
+          wrap: true
+          padding: [16 + screenLeft, 0, 16 + screenRight, 0]
+          for c in areaChips {
+            Box {
+              width: 18 + len(c.l + " " + c.n) * 6.4
+              height: 34
+              radius: 13
+              align: center
+              background: taskArea == c.a ? activeC : panelC
+              // The TASKS chip shows every task; tapped again while on, it opens the Tasks dashboard in Obsidian.
+              onTap: { haptic(); if c.a == "ALL" && taskArea == "ALL" { url(obsidianNote) } else { taskArea = c.a } }
+              Text { text: c.l + " " + c.n; font: cabin; fontSize: 10.5; fontWeight: 700; letterSpacing: 0.2; color: taskArea == c.a ? typeC : quietC; maxLines: 1; align: center }
+            }
+          }
+        }
+      }
+      // The list, in a frame of its own, scrolling up and down.
+      Box {
+        fill: width
+        weight: 1
+        padding: [16 + screenLeft, 0, 16 + screenRight, 0]
+        Box {
+          fill: true
+          radius: 18
+          clip: true
+          background: panelC
+          if ot == null {
+            Text { text: "READING OBSIDIAN…"; font: cabin; fontSize: 13; fontWeight: 600; letterSpacing: 1.5; color: alpha(cream, 0.6); maxLines: 1; padding: [14, 12, 14, 0] }
+          } else if ot.ok != true {
+            Text { text: startsWith(ot.error ?? "", "allow") ? "TAP TASKS · SETTINGS › PERMISSIONS › ADD FOLDER" : upper(ot.error ?? "can't read the vault"); font: cabin; fontSize: 12; fontWeight: 600; letterSpacing: 1; color: gold; maxLines: 2; padding: [14, 12, 14, 0] }
+          } else if len(tList) == 0 {
+            Text { text: "ALL DONE · NOTHING OPEN"; font: cabin; fontSize: 13; fontWeight: 600; letterSpacing: 1.5; color: alpha(cream, 0.7); maxLines: 1; padding: [14, 12, 14, 0] }
+          } else {
+            Column {
+              fill: true
+              gap: 0
+              scroll: true
+              padding: [0, 4, 0, 4]
+              for t, i in tList {
+                if i > 0 { Box { fill: width; height: 1; background: alpha(cream, 0.08) } }
+                TaskLine { t: t }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  state pinId = "" persist
+  state flip = 0
+  let pinned = tasks.find(t => (t.file + "|" + t.text) == pinId)
+  let dueNow = tasks.filter(t => (t.due != null && t.due <= todayD) || (t.scheduled != null && t.scheduled <= todayD))
+  let ordered = (pinned != null ? [pinned] : []) + dueNow.filter(t => (t.file + "|" + t.text) != pinId) + tasks.filter(t => (t.file + "|" + t.text) != pinId && !contains(dueNow,t))
+  let mainTask = ordered[flip % max(1,len(ordered))]
+  let nextEvent = evs.find(ev => ev.e.start <= now || fmtTime(ev.e.start,"yyyyD") == today)
+  let shower = steps.find(q => q.rain >= 50 && q.hr >= hNow && q.hr < hNow+9)
+  let sunLeft = isDay ? set-mins : (rise-mins+1440)%1440
+  let skyLine = sunT[0] == null ? "" : (isDay ? "Sunset in " : "Sunrise in ") + (sunLeft >= 60 ? "${floor(sunLeft/60)}h " : "") + "${sunLeft%60}m"
+  let headline = nextEvent != null && !nextEvent.e.allDay && nextEvent.e.start < now+3600 ? (nextEvent.e.start <= now ? "In progress" : "Starts in ${ceil((nextEvent.e.start-now)/60)} min") : rainy ? "Rain now" : shower != null ? "${shower.rain}% rain at ${pad(floor(shower.hr)%24,2,"0")}:00" : len(dueNow) > 0 ? "${len(dueNow)} due or scheduled" : ""
+  let ireland = fmtTime(now,"HH:mm","Europe/Dublin") + (fmtTime(now,"D","Europe/Dublin") == fmtTime(now,"D") ? "" : fmtTime(now," EEE","Europe/Dublin"))
+  source buds = android.airpods
+  let budLabel = join([{n:"L",v:buds.left.level},{n:"R",v:buds.right.level},{n:"Case",v:buds.case.level},{n:"Max",v:buds.headset.level}].filter(it => it.v != null).map(it => "${it.n} ${it.v}%"),"   ")
+  state selectedDate = ""
+  state monthShift = 0
+  let anchorMonth = parseTime(fmtTime(now,"yyyy-MM")+"-15T12:00:00") + monthShift*86400*30.4375
+  let monthStart = parseTime(fmtTime(anchorMonth,"yyyy-MM")+"-01T12:00:00")
+  let startDow = max(0,indexOf(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],fmtTime(monthStart,"EEE",null,"en")))
+  let monthDays = range(42).map(k => monthStart + (k-startDow)*86400)
+  component PageMenu() {
+    if pane == "Month" {
+      Row { fill:width; align:center
+        Box { width:50; onTap:{ selectedDate = ""; monthShift = max(-12,monthShift-1) }; Key { t:"‹" } }
+        Text { weight:1; text:fmtTime(anchorMonth,"MMMM yyyy"); align:center; font:cabin; fontSize:19; color:typeC }
+        Box { width:50; onTap:{ selectedDate = ""; monthShift = min(12,monthShift+1) }; Key { t:"›" } }
+      }
+      Row { fill:width; gap:0
+        for nm in ["M","T","W","T","F","S","S"] { Text { weight:1; text:nm; align:center; color:toneC; fontSize:13 } }
+      }
+      for rw in chunk(monthDays,7) {
+        Row { fill:width; gap:0
+          for stamp in rw {
+            Column { weight:1; align:center; height:42; gap:3; radius:14; justify:center
+              onTap:if fmtTime(stamp,"M") == fmtTime(monthStart,"M") { haptic(); selectedDate = fmtTime(stamp,"yyyyD") }
+              background:fmtTime(stamp,"yyyyD")==selectedDate ? activeC : fmtTime(stamp,"yyyyD") == today ? panelC : transparent
+              Text { text:fmtTime(stamp,"M") == fmtTime(monthStart,"M") ? fmtTime(stamp,"d") : ""; font:cabin; fontSize:15; align:center; color:typeC }
+              if fmtTime(stamp,"M") == fmtTime(monthStart,"M") && (cal.events ?? []).any(e => fmtTime(e.start,"yyyyD") == fmtTime(stamp,"yyyyD")) { Box { size:4; radius:2; background:toneC } }
+            }
+          }
+        }
+      }
+      if selectedDate != "" {
+        for event in (cal.events ?? []).filter(e => fmtTime(e.start,"yyyyD")==selectedDate) {
+          Box { fill:width; onTap:calendar("open",event); Link { t:event.title ?? "Busy"; note:event.allDay ? "All day" : fmtTime(event.start,"HH:mm") } }
+        }
+        if !(cal.events ?? []).any(e => fmtTime(e.start,"yyyyD")==selectedDate) { Txt { t:"No upcoming events loaded for this date"; sz:14 } }
+      }
+      Txt { t:"Dots show upcoming events within 14 days"; col:quietC; sz:13 }
+      Box { fill:width; onTap:calendar("open"); Link { t:"Open calendar" } }
+    } else if pane == "World clock" {
+      Caption { t:"LOCAL"; note:"IRELAND" }
+      for hrStep in [0, 2, 4, 8, 12, 16, 24] {
+        Link { t:fmtTime(now+hrStep*3600,"EEE  HH:mm"); note:fmtTime(now+hrStep*3600,"EEE  HH:mm","Europe/Dublin") }
+      }
+      if buds.supported && !buds.granted { Box { fill:width; onTap:airpods("request"); Link { t:"Enable AirPods battery" } } }
+    } else if pane == "Day details" {
+      Box { fill:width; onTap:url("https://wttr.in/${enc(place ?? "")}")
+        Column { fill:width; gap:4
+          Txt { t:(place ?? "Weather") + (here.available || place == null ? "" : homeFallback ? " · home city" : " · via IP"); sz:18 }
+          Txt { t:(cur.weatherDesc[0].value ?? "Awaiting weather") + (day == null ? "" : useF ? "   ↑${day.maxtempF}°   ↓${day.mintempF}°" : "   ↑${day.maxtempC}°   ↓${day.mintempC}°"); sz:15; col:quietC }
+        }
+      }
+      if !here.available {
+        Box { fill:width; onTap:{ haptic(); homeFallback = !homeFallback }
+          Link { t:"Weather fallback"; note:homeFallback ? "ExampleCity  ⇄" : "IP estimate  ⇄" }
+        }
+      }
+      if sunT[0] != null { Caption { t:"Sunrise  " + day.astronomy[0].sunrise; note:"Sunset  " + day.astronomy[0].sunset } }
+      Chart { }
+      if alarm.set { Box { fill:width; onTap:androidApp(alarm.app); Link { t:"Alarm"; note:fmtTime(alarm.time,"EEE HH:mm") } } }
+      Box { fill:width; height:380; Planner { } }
+      if ot.stale { Txt { t:"Showing the last saved task list"; sz:13 } }
+      Box { fill:width; onTap:url(obsidianNote); Link { t:"All tasks in Obsidian" } }
+    } else if pane == "Focus task" {
+      Txt { t:"Choose a task to keep on Today"; sz:15; col:quietC }
+      if pinId != "" { Box { fill:width; onTap:{ pinId = ""; flip = 0; pane = "" }; Link { t:"Unpin task" } } }
+      for task in tasks.take(80) {
+        Box { fill:width; onTap:{ haptic(); pinId = (task.file + "|" + task.text); flip = 0; pane = "" }
+          Link { t:task.short ?? task.text; note:pinId == (task.file + "|" + task.text) ? "✓" : "Pin" }
+        }
+      }
+    }
+  }
+  component Tray() {
+    Box { fill:width; height:1
+      Popup {
+        visible:pane != ""
+        position:above
+        onDismiss:{ pane = ""; dockFolder = -1 }
+        align:"center"; gap:2; radius:26; background:mix(paperC,ink,0.24)
+        Column {
+          width:cardWidth; gap:10; padding:[16,10,16,16]
+          Row { fill:width; align:center
+            Txt { t:pane; sz:23; wt:600; weight:1 }
+            Box { width:78; onTap:{ haptic(); pane = ""; dockFolder = -1 }; Key { t:"Close" } }
+          }
+          Column {
+            fill:width; gap:9; scroll:true
+            CommonMenu { }
+            PageMenu { }
+          }
+        }
+      }
+    }
+  }
+
+  Box {
+    fill:true; background:paperC
+    Column {
+      fill:true; gap:0
+      Spacer { height:topGap }
+      Row { fill:width; align:center; padding:[24+screenLeft,0,24+screenRight,0]
+        Box { weight:1; height:44; align:start; onTap:{ haptic(); monthShift = 0; selectedDate = ""; pane = "Month" }
+          Txt { t:fmtTime(now,"EEEE, d MMM"); sz:20; wt:600; col:toneC }
+        }
+        StyleButton { }
+      }
+      Column { weight:1; fill:width; gap:6
+        Row { fill:width; align:center; padding:[22+screenLeft,0,24+screenRight,0]
+          Text { text:fmtTime(now,"HH:mm"); font:cabin; fontSize:min(88,W*0.21); letterSpacing:-3; fontWeight:500; color:typeC; maxLines:1 }
+          Column { weight:1; align:end; gap:1; onTap:{ haptic(); pane = "Day details" }
+            Text { text:cur == null ? "—°" : "${useF ? cur.temp_F : cur.temp_C}°"; font:cabin; fontSize:40; align:end; fill:width; color:toneC }
+            Text { text:cur.weatherDesc[0].value ?? "Weather"; font:cabin; fontSize:15; align:end; fill:width; color:quietC; maxLines:2 }
+            if !here.available && place != null { Text { text:homeFallback ? "ExampleCity" : place + " · IP"; font:cabin; fontSize:13; color:quietC; align:end; fill:width; maxLines:1 } }
+          }
+        }
+        Box { fill:width; height:44; padding:[24+screenLeft,0,22,0]; align:start; onTap:{ haptic(); pane = "World clock" }
+          Txt { t:"Room " + (roomNow == null ? "—" : "${roomNow}°") + "    ·    Ireland " + ireland + "  ›"; col:quietC; sz:16 }
+        }
+        if buds.connected { Txt { t:"AirPods   " + budLabel; col:toneC; sz:14; padding:[24,0,10,0] } }
+        Spacer { height:bodyH < 620 ? 4 : 20 }
+        Box { fill:width; height:clamp(bodyH*0.26,132,202); onTap:{ haptic(); pane = "Day details" }
+          Sky { }
+          if !saving && !minimal && floor(now/180)%5 == 0 { Visitor { offset:[W*0.40,clamp(bodyH*0.26,132,202)-40] } }
+        }
+        Text { fill:width; align:center; font:cabin; fontSize:14; color:quietC; text:join([headline,skyLine].filter(q => q != ""),"    ·    "); maxLines:2 }
+        Spacer { height:bodyH < 620 ? 6 : 25 }
+        if !minimal {
+          Column { fill:width; gap:12; padding:[24+screenLeft,0,24+screenRight,0]
+            if nextEvent != null {
+              Column { fill:width; gap:4; onTap:calendar("open",nextEvent.e)
+                Caption { t:"UP NEXT"; note:nextEvent.when }
+                Txt { t:nextEvent.e.title ?? "Busy"; sz:21 }
+              }
+            }
+            if mainTask != null {
+              Row { fill:width; align:center; gap:6
+                Column { weight:1; gap:4; onTap:url("obsidian://open?vault=Demo&file=" + enc(mainTask.file)); onLongPress:pane = "Focus task"
+                  Txt { t:(mainTask.file + "|" + mainTask.text) == pinId ? "PINNED" : contains(dueNow,mainTask) ? "DUE / SCHEDULED" : "FOCUS TASK"; col:toneC; sz:13; wt:700 }
+                  Text { text:mainTask.short ?? mainTask.text; font:cabin; fontSize:21; color:typeC; maxLines:2 }
+                }
+                Box { width:56; onTap:{ haptic(); pane = "Focus task" }; Key { t:(mainTask.file + "|" + mainTask.text) == pinId ? "Edit" : "Pin" } }
+                if len(tasks)>1 { Box { width:48; onTap:{ haptic(); flip = (flip+1)%len(tasks) }; Key { t:"›" } } }
+              }
+            }
+          }
+        }
+      }
+      Box { fill:width; padding:[20+screenLeft,6,20+screenRight,8]; onTap:{ haptic(); pane = "Day details" }
+        Link { t:"Day details"; note:minimal ? "›" : "${len(tasks)} tasks  ·  ${len(cal.events ?? [])} events  ›" }
+      }
+
+      Tray { }
+      Tabs { here:1 }
+      Spacer { height:dockInset }
+    }
+  }
+}

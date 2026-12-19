@@ -1,0 +1,23 @@
+[
+  {
+    "name": "Communication",
+    "apps": [
+      "demo.chat/.Main",
+      "demo.mail/.Main"
+    ]
+  },
+  {
+    "name": "Tools",
+    "apps": [
+      "demo.notes/.Main",
+      "demo.docs/.Main",
+      "demo.wallet/.Main"
+    ]
+  },
+  {
+    "name": "AI & dev",
+    "apps": [
+      "demo.assistant/.Main"
+    ]
+  }
+]

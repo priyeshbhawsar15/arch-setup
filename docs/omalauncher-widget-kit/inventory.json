@@ -1,0 +1,137 @@
+[
+  {
+    "source": "controls.owl",
+    "kind": "panel",
+    "lines": 415,
+    "installed_sha256": "6974a36f1ac9f120037a6e8ed6107654a2091b2ceb208e7260c137268c365678",
+    "reference_sha256": "6974a36f1ac9f120037a6e8ed6107654a2091b2ceb208e7260c137268c365678",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "dash-panel.owl",
+    "kind": "panel",
+    "lines": 377,
+    "installed_sha256": "847836b11079d84a0160ac80bfe1c3ae05616ea17090828dc2d899594c1fd2f8",
+    "reference_sha256": "847836b11079d84a0160ac80bfe1c3ae05616ea17090828dc2d899594c1fd2f8",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "drawer.owl",
+    "kind": "panel",
+    "lines": 489,
+    "installed_sha256": "16075ff7f3415dc01e8b869e62974b15b21ad75cf003cf5cfb020e7261a6c6e6",
+    "reference_sha256": "16075ff7f3415dc01e8b869e62974b15b21ad75cf003cf5cfb020e7261a6c6e6",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "keybar.owl",
+    "kind": "keybar",
+    "lines": 167,
+    "installed_sha256": "1b0dfebd40672f67958290a8ad1429a8022186425eb26ef0dbdc7cffb6000623",
+    "reference_sha256": "1b0dfebd40672f67958290a8ad1429a8022186425eb26ef0dbdc7cffb6000623",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "market-face-hermes-os-the-guide.2.owl",
+    "kind": "face",
+    "lines": 819,
+    "installed_sha256": "a9394bfb783d8238bc81aea24f7d744da31be97dc861671d2744a8afcf07bcb3",
+    "reference_sha256": "8612cafce6e8db6b867ab9e3c94df994a256655973ad95bc4d4a9d5586c2f46f",
+    "personalized_values_or_sources_omitted": true,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "market-face-hermes-os-the-guide.3.owl",
+    "kind": "face",
+    "lines": 768,
+    "installed_sha256": "bf6f8b34a8a914b17bf8852f2742b1b86e080e519c727a03819306f8176690d2",
+    "reference_sha256": "58b4d7a42909964d4bc4b2930b75b893bee68475b47ce85980e0240c45431ce6",
+    "personalized_values_or_sources_omitted": true,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "market-face-hermes-os-the-guide.4.owl",
+    "kind": "face",
+    "lines": 622,
+    "installed_sha256": "f8969ffcd680478b95ef3a7d7f7d5b774a0b765ce29759726552aa3dd224c368",
+    "reference_sha256": "f8969ffcd680478b95ef3a7d7f7d5b774a0b765ce29759726552aa3dd224c368",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "market-face-hermes-os-the-guide.owl",
+    "kind": "face",
+    "lines": 12400,
+    "installed_sha256": "78446c753a834228b0eeb7518eb357647e9f6a6861c18b2d3bf227d23596dd03",
+    "reference_sha256": "ffe024e90a1b981a874a0c33a703664fedf87ed75f707540d46d9d6a4020ad80",
+    "personalized_values_or_sources_omitted": true,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "market-simonschubert-fetch.owl",
+    "kind": "widget",
+    "lines": 487,
+    "installed_sha256": "5b0b38a1183f5d75b5b13b2364c8e8fdac7414769bb4fb47a12407cb368bd1b3",
+    "reference_sha256": "5b0b38a1183f5d75b5b13b2364c8e8fdac7414769bb4fb47a12407cb368bd1b3",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "market-simonschubert-today.owl",
+    "kind": "widget",
+    "lines": 686,
+    "installed_sha256": "fc7bd697c62db9102e61136c020581d236b7f9ff1240f7658ac8baa7fefb342b",
+    "reference_sha256": "fc7bd697c62db9102e61136c020581d236b7f9ff1240f7658ac8baa7fefb342b",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "strip.owl",
+    "kind": "strip",
+    "lines": 147,
+    "installed_sha256": "cad967f8b1669e2fd61badff9e99a0672fe1ff8671dd4ff5dbb562d1610d271e",
+    "reference_sha256": "cad967f8b1669e2fd61badff9e99a0672fe1ff8671dd4ff5dbb562d1610d271e",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "wallpaper-aurora.owl",
+    "kind": "wallpaper",
+    "lines": 105,
+    "installed_sha256": "b1e54cda0f8988097cfba294f25861fd4e6bda140dd865fd8cbb2a9cad751782",
+    "reference_sha256": "b1e54cda0f8988097cfba294f25861fd4e6bda140dd865fd8cbb2a9cad751782",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "wallpaper-digital-eye.owl",
+    "kind": "wallpaper",
+    "lines": 190,
+    "installed_sha256": "85deaac08c2468dc2ce515c89dd472ca2f5d952498c48890711ffa6500c53701",
+    "reference_sha256": "85deaac08c2468dc2ce515c89dd472ca2f5d952498c48890711ffa6500c53701",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "wallpaper-horizon.owl",
+    "kind": "wallpaper",
+    "lines": 121,
+    "installed_sha256": "806c0f7630fb11b28eb205ee022caeecf84a0175554ccf697972e780f839c3b8",
+    "reference_sha256": "806c0f7630fb11b28eb205ee022caeecf84a0175554ccf697972e780f839c3b8",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  },
+  {
+    "source": "wallpaper-jellyfish.owl",
+    "kind": "wallpaper",
+    "lines": 316,
+    "installed_sha256": "bfdfff0e5067d8983bfcd204f9c98cafc04fcb14a170ba318c9ccdbde7165b27",
+    "reference_sha256": "bfdfff0e5067d8983bfcd204f9c98cafc04fcb14a170ba318c9ccdbde7165b27",
+    "personalized_values_or_sources_omitted": false,
+    "launcher_record": "result ok"
+  }
+]
