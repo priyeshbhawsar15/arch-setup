@@ -69,14 +69,40 @@ class PrivateSettingsTests(unittest.TestCase):
             secret.write_text('PRIVATE_TEST_TOKEN')
             secret.chmod(0o600)
             settings = home / 'settings.json'
-            settings.write_text(json.dumps({'omniroute-quota': {'endpoint': 'https://quota.example.net', 'tokenFile': str(secret)}}))
+            settings.write_text(json.dumps({'immich-photo-frame': {'serverUrl': 'https://photos.example.net', 'apiKeyFile': str(secret)}}))
+            result = subprocess.run(['/usr/bin/python3', str(ROOT / 'config/setup-inputs.py'), 'widget', 'immich-photo-frame'],
+                env=dict(os.environ, HOME=str(home), XDG_STATE_HOME=str(home / 'state'), ARCH_SETUPS_SETTINGS=str(settings)), capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn('PRIVATE_TEST_TOKEN', result.stdout + result.stderr)
+            path = home / '.config/omarchy/immich-photo-frame.json'
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads(path.read_text())['apiKey'], 'PRIVATE_TEST_TOKEN')
+
+    def test_quota_drops_retired_server_credentials_and_keeps_local_settings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            config = home / '.config/omarchy/omniroute-quota.json'
+            config.parent.mkdir(parents=True)
+            config.write_text(json.dumps({'endpoint': 'https://quota.example.net', 'token': 'PRIVATE_TEST_TOKEN', 'width': 420}))
+            config.chmod(0o644)
+            settings = home / 'settings.json'
+            # Old local settings files still carry the retired server fields.
+            settings.write_text(json.dumps({'omniroute-quota': {'endpoint': 'https://quota.example.net', 'tokenFile': str(home / 'missing')}}))
             result = subprocess.run(['/usr/bin/python3', str(ROOT / 'config/setup-inputs.py'), 'widget', 'omniroute-quota'],
                 env=dict(os.environ, HOME=str(home), XDG_STATE_HOME=str(home / 'state'), ARCH_SETUPS_SETTINGS=str(settings)), capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn('PRIVATE_TEST_TOKEN', result.stdout + result.stderr)
-            path = home / '.config/omarchy/omniroute-quota.json'
-            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
-            self.assertEqual(json.loads(path.read_text())['token'], 'PRIVATE_TEST_TOKEN')
+            self.assertEqual(json.loads(config.read_text()), {'width': 420})
+            self.assertEqual(config.stat().st_mode & 0o777, 0o600)
+
+    def test_quota_fresh_seed_has_no_server_or_token(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            env = dict(os.environ, HOME=str(home), XDG_STATE_HOME=str(home / 'state'))
+            env.pop('ARCH_SETUPS_SETTINGS', None)
+            result = subprocess.run(['/usr/bin/python3', str(ROOT / 'config/setup-inputs.py'), 'widget', 'omniroute-quota'], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads((home / '.config/omarchy/omniroute-quota.json').read_text()), {'refreshIntervalSeconds': 120})
 
     def test_home_assistant_starts_with_no_personal_url_or_entity_mapping(self):
         with tempfile.TemporaryDirectory() as tmp:

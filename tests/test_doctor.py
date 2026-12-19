@@ -14,9 +14,9 @@ class DoctorTest(unittest.TestCase):
     def test_read_only_checks_report_bad_permissions_without_exposing_secrets(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            config = home / '.config/omarchy/omniroute-quota.json'
+            config = home / '.config/omarchy/immich-photo-frame.json'
             config.parent.mkdir(parents=True)
-            config.write_text('{"token":"VERY_PRIVATE_TEST_TOKEN"}')
+            config.write_text('{"apiKey":"VERY_PRIVATE_TEST_TOKEN"}')
             config.chmod(0o644)
             before = config.read_bytes(), config.stat().st_mtime_ns, config.stat().st_mode
             result = subprocess.run(['python3', str(SCRIPT), '--json'], capture_output=True, text=True,
@@ -24,7 +24,7 @@ class DoctorTest(unittest.TestCase):
             self.assertTrue(result.stdout.startswith('{'), result.stderr)
             payload = json.loads(result.stdout)
             self.assertNotIn('VERY_PRIVATE_TEST_TOKEN', result.stdout + result.stderr)
-            self.assertTrue(any(row['status'] == 'error' and row['name'] == 'credentials:omniroute-quota'
+            self.assertTrue(any(row['status'] == 'error' and row['name'] == 'credentials:immich-photo-frame'
                                 for row in payload['checks']))
             self.assertEqual((config.read_bytes(), config.stat().st_mtime_ns, config.stat().st_mode), before)
 

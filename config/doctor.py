@@ -168,7 +168,7 @@ def inspect(preflight=False, dotfiles=None, profile_path=None):
 
     # Permissions are checked even for disabled integrations, without reading
     # credential values into any diagnostic output.
-    for name in ('omniroute-quota', 'immich-photo-frame', 'home-assistant'):
+    for name in ('immich-photo-frame', 'home-assistant'):
         path = Path.home() / '.config/omarchy' / (name + '.json')
         if path.exists():
             private = path.stat().st_mode & 0o077 == 0
@@ -240,6 +240,24 @@ def inspect(preflight=False, dotfiles=None, profile_path=None):
             except (OSError, ValueError, TypeError, KeyError):
                 ready = False
             add('readiness:' + name, 'ok' if ready else 'pending', 'Local prerequisites configured; remote service connectivity still needs acceptance.' if ready else 'Supply local settings/data and secure credentials; integration is not ready.')
+    if 'install-omniroute-quota.sh' in selected:
+        # Presence only: credential files are never opened, and no provider is called.
+        homes = {'claude': ('CLAUDE_CONFIG_DIR', '.claude/.credentials.json', '.credentials.json'),
+                 'codex': ('CODEX_HOME', '.codex/auth.json', 'auth.json')}
+        signed_in = [name for name, (variable, default, leaf) in homes.items()
+                     if (Path(os.environ[variable]) / leaf if os.environ.get(variable) else Path.home() / default).is_file()]
+        if (Path(os.environ.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')) / 'gh/hosts.yml').is_file():
+            signed_in.append('gh')
+        if (Path.home() / '.gemini/antigravity-cli/antigravity-oauth-token').is_file():
+            signed_in.append('agy')
+        omarchy_bin = Path(os.environ.get('OMARCHY_PATH') or '/usr/share/omarchy') / 'bin'
+        collectors = [agent for agent in ('claude', 'codex', 'copilot', 'agy')
+                      if not (omarchy_bin / ('omarchy-agent-usage-' + agent)).is_file() and not available('omarchy-agent-usage-' + agent)]
+        if collectors:
+            add('readiness:ai-quota', 'error', "Omarchy's agent usage collectors are missing (" + ', '.join(collectors) + '); update Omarchy.')
+        else:
+            add('readiness:ai-quota', 'ok' if signed_in else 'pending',
+                'Local AI sign-ins found: ' + ', '.join(signed_in) + '.' if signed_in else "Sign in to claude, codex, gh or agy; Omarchy's usage collectors read those sign-ins.")
     if 'install-home-assistant.sh' in selected:
         try:
             ha = json.loads((Path.home() / '.config/omarchy/home-assistant.json').read_text())

@@ -102,7 +102,7 @@ class WidgetInstallerTest(unittest.TestCase):
         result = self.run_installer('install-omniroute-quota.sh', 'omniroute-quota', upstream, revision)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(config.stat().st_mode & 0o777, 0o600)
-        self.assertEqual(json.loads(config.read_text())['custom'], 42)
+        self.assertEqual(json.loads(config.read_text()), {'custom': 42})  # Retired server token dropped.
         self.assertTrue((self.home / '.local/bin/omniroute-quota').is_symlink())
         self.assertEqual((self.home / '.local/bin/omniroute-quota').resolve(), target / 'bin/omniroute-quota')
 
