@@ -42,6 +42,8 @@ All six desktop widgets (AI Quota, Weather, System, Immich Photo Frame, Home Ass
 - **State colour:** the accent for normal readings; Omarchy's warning colour from 90% usage, 90°C, or 10% quota left; the urgent colour when a quota is exhausted.
 - **Motion:** the 320ms edge slide and handle fade run through `Style.duration`, so `omarchy toggle animations` turns them off. Home Assistant reveals instantly by request.
 
+- **Staying clickable:** while a video wallpaper plays, Omarchy's background plugin maps a transparent full-screen `omarchy-background` window on the bottom layer to catch desktop double-clicks. Hyprland stacks surfaces within a layer in the order they map, so a catcher mapped after the widgets (for example when OWE suspends the shell's background) covered them and swallowed every click. Each widget carries `StayClickable.qml`: on Hyprland's `openlayer>>omarchy-background` event it waits 150ms, moves its window to the background layer for 80ms and back, which re-adds it on top of the bottom layer. Pinned widgets live on the overlay layer and are unaffected. (Hyprland's layer-rule `order` only orders exclusive-zone reservation, not stacking, so a rule cannot fix this.)
+
 The Immich frame keeps its tilted Polaroid paper as a deliberate art object; only its controls, edge strip and placement follow the system.
 
 The blur is a Hyprland layer rule, not part of the plugin. Each widget's installer writes one Quattro toggle file, `~/.local/state/omarchy/toggles/hypr/widget-glass-<widget>.lua`, holding `hl.layer_rule({ match = { namespace = "^<layer namespace>$" }, blur = true, ignore_alpha = 0.2 })` for that widget's layer, and reloads Hyprland only when the file changes. `--disable` and `--remove` delete the file again. It relies on decoration blur being enabled, which Omarchy's defaults do. Without the rule the widgets still work; they are simply see-through without frosting.
@@ -55,8 +57,8 @@ DP-4 (the right-hand portrait display, 1080×1920) holds two columns of 390px ca
 | Left | Immich Photo Frame | 45 | Window top; the tape meets y 56 and the paper is centred on the card column |
 | Left | Weather | 562 | Below the frame's shadow; 163px tall |
 | Left | System | 741 | 16px below Weather |
-| Right | AI Quota | 56 | `topMargin` in `omniroute-quota.json` |
-| Right | Home Assistant | 639 | 16px below AI Quota; a numeric `topMargin` overrides |
+| Right | AI Quota | 56 | `topMargin` in `omniroute-quota.json`; about 631px tall with four providers |
+| Right | Home Assistant | 703 | 16px below AI Quota; a numeric `topMargin` overrides |
 
 Both columns start at y 56, just under the bar. Left-column widgets auto-hide into the left edge and right-column ones into the right. A card whose height changes must move the cards below it in their own repositories. Obsidian Tasks has DP-5 (the left portrait display) to itself, anchored bottom-left behind the same 16px gutter.
 
@@ -379,7 +381,7 @@ Provides a Google Calendar integration and clock/date bar widget in the center s
 - **Type:** Original plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git`
-- **Pinned commit:** `9f99d8c1a2c48cc1176c3fb7e99db10893df5db0`
+- **Pinned commit:** `ccea0a824f502a163a1354655fc9e146af6f2235`
 - **Local modifications:** None. The plugin repository maintains the Omarchy collector adapter, the Claude Code fallback, the glass ring-card layout, the edge-docked collapse fix and the hotplug window lifecycle.
 
 ### Behavior and controls
@@ -397,7 +399,7 @@ The numbers come from Omarchy's own agent usage collectors, the commands its bui
 
 - **Sign-ins and accounts:** each collector finds its agent's local sign-in (`claude`, `codex`, `gh`, `agy`), honours Omarchy's agent-account selection, caches the answer and reports rate limits, lapsed tokens and expired sign-ins. The plugin reads no credentials and calls no provider itself. A card whose agent is not signed in shows as disabled and is not counted in "signed-in providers". Numbers a collector kept past a failed check are marked "(last known)". Model-scoped windows never stand in for the account-wide ones. Missing telemetry stays unavailable.
 - **Claude fallback:** Anthropic's usage endpoint readily rate-limits clients other than Claude Code, so when the Claude collector has no limits the helper asks Claude Code itself with `claude -p /usage`, through Omarchy's account dispatcher when present. That is a local command: it uses no tokens and saves no session.
-- **Look:** a glass card titled "Agent limits" (see [Glass desktop widgets](#glass-desktop-widgets)) with the four providers in a 2×2 grid. Each card shows the provider and plan, a ring for what is left of the 5-hour window with its reset time, and a bar for what is left of the week with its reset. Rings, bars and low values turn to the warning colour at 10% left and the urgent colour when exhausted. A provider that is not signed in is dimmed with the reason underneath.
+- **Look:** a glass card titled "Agent limits" (see [Glass desktop widgets](#glass-desktop-widgets)) subtitled "Showing % left", with the four providers stacked as full-width panels. Each panel shows the provider and plan, then one line per limit window ("5-hour", "Weekly" or "Monthly"): when it resets, and "N% left", over a bar that is full when the window is untouched and shrinks as it is used. Bars and low values turn to the warning colour at 10% left and the urgent colour when exhausted. A provider that is not signed in is dimmed with the reason underneath.
 - **Refresh:** startup and the refresh button run every collector. 30-second background polls reuse the last reading until `refreshIntervalSeconds` (default 120, minimum 60) has passed.
 - **Dependencies:** Omarchy's agent usage collectors (part of Omarchy) and a sign-in for each card you want filled. `./doctor.sh` reports `readiness:ai-quota`: an error if the collectors are missing, pending if no sign-in file exists. It checks file presence only and never opens credentials.
 - **Configuration:** `~/.config/omarchy/omniroute-quota.json` (refresh interval, position, dimensions). Fresh installs seed only `refreshIntervalSeconds`. The installer removes the retired OmniRoute `endpoint`/`token` keys from an existing configuration, backing the previous file up under `~/.local/state/arch-setups/`, and ignores those keys in a `--settings` file. Other existing keys are preserved.
@@ -415,7 +417,7 @@ The numbers come from Omarchy's own agent usage collectors, the commands its bui
 - **Type:** Original plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-system-metrics.git`
-- **Pinned commit:** `5c7cbf3839eeadec8812b4a28a00f89a935c8d08`
+- **Pinned commit:** `e8cbd011eef35883e79d20e334a324b3e69faec8`
 - **Local modifications:** The original plugin now supports a reloadable `targetScreen` setting instead of a hardcoded DP-4 target; its source remains in the separate repository. The edge-docked collapse fix is maintained in the plugin repository.
 
 ### Behavior and controls
@@ -442,7 +444,7 @@ A glass card titled "System" at the foot of the left column of the [side-monitor
 - **Type:** Original plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-weather-widget.git`
-- **Pinned commit:** `41cfdc3533d8719c51b65647c0e187b5d8cf50c8`
+- **Pinned commit:** `cdf7ee6af8935992677f16b15c1ada99f06f0e55`
 - **Local modifications:** None.
 
 ### Behavior and controls
@@ -469,7 +471,7 @@ A glass weather card in the left column of the [side-monitor widget grid](#side-
 - **Type:** Original private plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-immich-photo-frame.git` (private)
-- **Pinned commit:** `1c7342155ae152daf0b6743adf1d24a3b10a3f10`
+- **Pinned commit:** `b8c29fc0abc9b4987fb9ec752176629d52a450b4`
 - **Local modifications:** None.
 
 ### Behavior and controls
@@ -493,7 +495,7 @@ Provides a desktop-only Polaroid-style photo frame heading the left column of th
 - **Type:** Original private plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-obsidian-tasks.git` (private)
-- **Pinned commit:** `c3e2eee10508d4f105499e65d5c002342a40f276`
+- **Pinned commit:** `befc99e1b38753fabbeb321818f514fade330e03`
 - **Local modifications:** None.
 
 ### Behavior and controls
@@ -529,12 +531,12 @@ Shibumi Bar monitors `~/.local/state/omarchy/toggles/` (`bar-autohide` and `bar-
 - **Plugin ID:** `priyesh.home-assistant`; original private plugin in its own repository.
 - **Original upstream:** Not applicable; original implementation.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-home-assistant.git` (private).
-- **Pinned commit:** `85cc7885785f35d656f6f8d8084d6b0cf9ce68fa`.
+- **Pinned commit:** `fda0f0fae5cb69db6e63ef1ef1cb2fcc5ca1486c`.
 - **Modifications:** None outside the maintained original source repository.
 
 A glass room card on **DP-4**, in the right column of the [side-monitor widget grid](#side-monitor-widget-grid) 16px below AI Quota (see [Glass desktop widgets](#glass-desktop-widgets)), with two views chosen in its header:
 
-- **Controls:** a comfort strip (room temperature, humidity, a Warm/Cool/Humid/Dry/Mild chip and outdoor HA weather), a three-column grid of device keys (Tube, Top 1, Top 2, Fan, AC and Mood), and Mood Lighting and Focus Mode scene chips. A key fills with colour while on (Mood with the strips' own colour), shows a status disk while its call is pending (… then ✓ or ✕), and opens its sheet on right-click or a 450ms hold.
+- **Controls:** a comfort strip (room temperature, humidity, a Warm/Cool/Humid/Dry/Mild chip and outdoor HA weather), a three-column grid of device keys (Tube, Top 1, Top 2, Fan, AC and Mood), and a labelled "Scenes" row of 48px buttons, two per row (Mood Lighting, Focus Mode), each with an icon disk and the full scene name. A key fills with colour while on (Mood with the strips' own colour), shows a status disk while its call is pending (… then ✓ or ✕), and opens its sheet on right-click or a 450ms hold.
 - **3D room:** the same card with a Qt Quick 3D model of the room above the comfort strip, built from the Bedroom face in the kit's reference listing. Lights, fan, AC and the Monitor/Bed/Window WLED strips follow live state: strip colour and level, a spinning fan, a swinging AC flap, ceiling and tube glow. Drag to turn and tilt, scroll to zoom, click a device to toggle it, right-click a strip to open Mood; walls facing the camera fade out. Without `qt6-quick3d` this view shows a notice and the controls view still works.
 - **AC sheet:** setpoint dial with ± buttons, power, mode, fan and airflow chips, and preset and sideways-swing menus, all from the entity's own supported values. Dial drag commits on release; ± and arrow keys step within its limits.
 - **Mood sheet:** all strips or one at a time, power, brightness, hue, eight swatches and the entity's actual effect list.
@@ -543,7 +545,7 @@ Device actions run one at a time in order; a newer value for the same entity and
 
 **Removed controls:** Good Night and Leave Home have been removed from default and current local configuration, and are filtered from legacy scene mappings. Mood Lighting and Focus Mode remain. **Intentional limitation:** Monitor (`light.window`) is unavailable in HA; no direct WLED bypass is used. Repair its HA integration separately; no substitute device actions are invented.
 
-- **Configuration:** `~/.config/omarchy/home-assistant.json`, seeded only if absent, holds `baseUrl`, `tokenFile`, output/top margin and entity mappings. New setup seeds a blank URL and empty entity choices before the backend runs, avoiding its historical personal defaults. Local `--settings` supports those fields and climate/sensor/weather/switch/scene/light mappings; optional `roomName` titles the card and an optional `room` object maps a 3D role (`top1`, `top2`, `tube`, `fan`, `bed`, `desk`, `window`) to an entity when name matching is not enough; the token remains a file reference, not an inline secret. `targetScreen: "DP-4"`, `topMargin: null` places it at y 639 in the widget grid, 16px below AI Quota; a numeric margin remains an explicit override. The existing local configuration was backed up before moving it from DP-6. Re-enable after changing mappings. Personal configuration is local-only.
+- **Configuration:** `~/.config/omarchy/home-assistant.json`, seeded only if absent, holds `baseUrl`, `tokenFile`, output/top margin and entity mappings. New setup seeds a blank URL and empty entity choices before the backend runs, avoiding its historical personal defaults. Local `--settings` supports those fields and climate/sensor/weather/switch/scene/light mappings; optional `roomName` titles the card and an optional `room` object maps a 3D role (`top1`, `top2`, `tube`, `fan`, `bed`, `desk`, `window`) to an entity when name matching is not enough; the token remains a file reference, not an inline secret. `targetScreen: "DP-4"`, `topMargin: null` places it at y 703 in the widget grid, 16px below AI Quota; a numeric margin remains an explicit override. The existing local configuration was backed up before moving it from DP-6. Re-enable after changing mappings. Personal configuration is local-only.
 - **Credentials:** existing `~/.config/omarchy/hass/token`, mode `0600`. Python reads it without putting the token into QML, process arguments, logs or cached state. HTTPS certificates are verified and redirects rejected. The token is never published or removed by this installer.
 - **Transport:** REST states and domain/service calls plus authenticated WebSocket state-change events with reconnect. Stale/offline readings remain labelled disconnected and controls disabled. Actions are not replayed after connection loss. Only configured entities and supported values can be submitted.
 - **Controls:** persistent Pin (`󰐃` / `󰤱`) selects Overlay versus default Bottom; Auto-Hide (`󰘖` / `󱊒`) defaults on and is enabled for this deployment; it hides/reveals the full card instantly at the right edge using the 14px mask, 6×80px accent handle and 700ms departure delay. The standard slide/fade animation is deliberately omitted per this user's explicit request. An open sheet holds the card revealed. Preferences and selected telemetry reside in `~/.local/state/omarchy/home-assistant/` (user-only files). Aether tokens theme the controls dynamically. Screen-keyed Variants show nothing when DP-4 is absent, rather than falling back onto excluded outputs.

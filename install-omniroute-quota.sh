@@ -11,7 +11,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.omniroute-quota"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git"
-plugin_commit="9f99d8c1a2c48cc1176c3fb7e99db10893df5db0"
+plugin_commit="ccea0a824f502a163a1354655fc9e146af6f2235"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 config_file="$HOME/.config/omarchy/omniroute-quota.json"
 

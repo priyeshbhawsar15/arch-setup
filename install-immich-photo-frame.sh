@@ -10,7 +10,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.immich-photo-frame"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-immich-photo-frame.git"
-plugin_commit="1c7342155ae152daf0b6743adf1d24a3b10a3f10"
+plugin_commit="b8c29fc0abc9b4987fb9ec752176629d52a450b4"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 config_file="$HOME/.config/omarchy/immich-photo-frame.json"
 

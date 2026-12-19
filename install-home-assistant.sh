@@ -7,7 +7,7 @@ feature_lifecycle "$0" "$@"
 require_omarchy
 plugin_id="priyesh.home-assistant"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-home-assistant.git"
-plugin_commit="85cc7885785f35d656f6f8d8084d6b0cf9ce68fa"
+plugin_commit="fda0f0fae5cb69db6e63ef1ef1cb2fcc5ca1486c"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 venv="$HOME/.local/share/omarchy-home-assistant/venv"
 config="$HOME/.config/omarchy/home-assistant.json"

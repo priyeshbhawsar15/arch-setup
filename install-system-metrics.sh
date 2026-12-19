@@ -10,7 +10,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.system-metrics"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-system-metrics.git"
-plugin_commit="5c7cbf3839eeadec8812b4a28a00f89a935c8d08"
+plugin_commit="e8cbd011eef35883e79d20e334a324b3e69faec8"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 
 require_omarchy

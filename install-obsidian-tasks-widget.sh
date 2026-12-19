@@ -10,7 +10,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.obsidian-tasks"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-obsidian-tasks.git"
-plugin_commit="c3e2eee10508d4f105499e65d5c002342a40f276"
+plugin_commit="befc99e1b38753fabbeb321818f514fade330e03"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 config_file="$HOME/.config/omarchy/obsidian-tasks.json"
 

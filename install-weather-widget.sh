@@ -10,7 +10,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.weather-widget"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-weather-widget.git"
-plugin_commit="41cfdc3533d8719c51b65647c0e187b5d8cf50c8"
+plugin_commit="cdf7ee6af8935992677f16b15c1ada99f06f0e55"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 
 require_omarchy
