@@ -19,6 +19,7 @@
   "install-greeter-no-audio.sh": {},
   "install-greeter-idle.sh": {},
   "install-windows-dual-boot.sh": {"commands": ["efibootmgr", "jq"]},
+  "install-tpm-unlock.sh": {"pending": "Seal the TPM once with the disk password from a terminal (the installer prompts, or run sudo arch-setups-tpm-unlock enroll), then reboot and confirm the greeter is the first prompt."},
   "install-desk-approve.sh": {"requires": ["install-tailscale.sh"], "pending": "Enroll a browser passkey locally with ./install-desk-approve.sh --pair after Tailscale enrollment, then use --phone with pinned Lock Explorer. Staging does not activate phone authentication."},
   "install-zsh.sh": {},
   "install-hyprland.sh": {"session": true},

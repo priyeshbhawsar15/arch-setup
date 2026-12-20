@@ -1,0 +1,17 @@
+# Managed by arch-setups/install-tpm-unlock.sh
+# Runs after every package transaction, once Omarchy's boot hooks (90-*, 91-*)
+# and the Windows fallback-loader hook (95-*) have published new kernels,
+# initramfs images and systemd-boot to the ESP, and seals a TPM2 disk-unlock
+# slot to each new boot entry before the next reboot. It changes nothing when
+# the entries are unchanged, and never fails the transaction.
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = *
+
+[Action]
+Description = Sealing TPM disk unlock to the installed boot entries...
+When = PostTransaction
+Exec = /usr/local/bin/arch-setups-tpm-unlock refresh --hook

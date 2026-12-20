@@ -316,6 +316,17 @@ def inspect(preflight=False, dotfiles=None, profile_path=None):
             add('windows-dual-boot', 'ok' if good else 'error',
                 ('systemd-boot lists Windows.' if listed == 0 else 'Windows is mirrored; systemd-boot lists it from the next boot.')
                 if good else 'The Windows boot mirror or its boot service is missing; rerun install-windows-dual-boot.sh.')
+    if 'install-tpm-unlock.sh' in selected:
+        files = [Path('/usr/local/bin/arch-setups-tpm-unlock'), Path('/etc/systemd/system/arch-setups-tpm-unlock.service'),
+                 Path('/etc/pacman.d/hooks/99-arch-setups-tpm-unlock.hook')]
+        enabled, _ = command(['systemctl', 'is-enabled', '--quiet', 'arch-setups-tpm-unlock.service'])
+        if all(path.is_file() for path in files) and enabled == 0:
+            add('tpm-unlock', 'ok', 'TPM unlock is sealed before each reboot; sudo arch-setups-tpm-unlock status lists the enrolled entries.')
+        else:
+            tpm, _ = command(['systemd-analyze', 'has-tpm2'])
+            add('tpm-unlock', 'error' if tpm == 0 else 'ok',
+                'TPM unlock helper, hook or service is missing; rerun install-tpm-unlock.sh.' if tpm == 0
+                else 'Nothing to seal: this machine has no usable TPM2.')
     if 'install-hyprland.sh' in selected:
         code, errors = command(['hyprctl', 'configerrors'])
         add('hypr-configuration', 'ok' if code == 0 and not errors.strip() else 'error', 'Live Hyprland configuration is valid.' if code == 0 and not errors.strip() else 'Hyprland reports configuration errors or cannot be queried.')

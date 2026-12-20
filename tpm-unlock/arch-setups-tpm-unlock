@@ -1,0 +1,425 @@
+#!/usr/bin/python3 -I
+"""Keep TPM2 disk unlock sealed to the boot entries systemd-boot will start next.
+
+Omarchy boots Type 1 entries: a signed systemd-boot and kernel, plus an unsigned
+initramfs and command line. A TPM2 slot sealed to PCRs 4 (loader + kernel),
+7 (Secure Boot policy), 9 (initramfs + command line) and 12 (command line)
+refuses a swapped initramfs, but every kernel update changes PCRs 4, 9 and 12
+and so used to drop the machine back to the disk password.
+
+This helper predicts those four PCRs for each installed, non-snapshot boot
+entry by replaying this boot's TPM event log with the digests of the files and
+command line that entry will measure (computed by systemd-pcrlock), and keeps
+one LUKS2 TPM2 slot per predicted state. `refresh` authorizes new slots with
+the TPM slot that unlocked this boot; `enroll` with the disk password. Slots
+this helper manages are TPM2 tokens bound to exactly PCRs 4+7+9+12 in the
+SHA-256 bank without a PIN, public key or pcrlock policy; password, recovery
+and every other token are never touched.
+
+Usage: arch-setups-tpm-unlock status [--check] | refresh [--hook] |
+       enroll [--key-file FILE] | disable
+"""
+
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+
+PCRS = (4, 7, 9, 12)
+LOADER_GUID = '4a67b082-0a4c-41cf-b6c7-440b29bb8c4f'
+# Omarchy's snapshot entries boot read-only rescue roots; they keep the password.
+SNAPSHOT_ENTRY = re.compile(r'-snapshot-\d+')
+# Entry keys that change what systemd-boot starts or measures; such entries
+# are not modelled and keep the password prompt.
+UNMODELLED_KEYS = {'efi', 'uki', 'uki-url', 'devicetree', 'devicetree-overlay', 'add-on'}
+MAX_TARGETS = 4
+
+PCRLOCK = os.environ.get('ARCH_SETUPS_TPM_PCRLOCK', '/usr/lib/systemd/systemd-pcrlock')
+EFIVARS = Path(os.environ.get('ARCH_SETUPS_EFIVARS', '/sys/firmware/efi/efivars'))
+LOCK_PATH = os.environ.get('ARCH_SETUPS_TPM_LOCK', '/run/arch-setups-tpm-unlock.lock')
+
+
+class Failure(Exception):
+    pass
+
+
+def checked(args):
+    result = subprocess.run(args, capture_output=True, text=True)
+    if result.returncode:
+        raise Failure('%s failed: %s' % (' '.join(args[:2]), (result.stderr or result.stdout).strip()))
+    return result.stdout
+
+
+# --- TPM2 arithmetic ------------------------------------------------------
+
+def extend(digests):
+    """PCR value after extending a zeroed SHA-256 PCR with each hex digest in order."""
+    value = bytes(32)
+    for digest in digests:
+        value = hashlib.sha256(value + bytes.fromhex(digest)).digest()
+    return value.hex()
+
+
+def policy_hash(values):
+    """TPM2_PolicyPCR digest over the SHA-256 bank, as systemd-cryptenroll seals it."""
+    select = bytearray(3)
+    for pcr in values:
+        select[pcr // 8] |= 1 << (pcr % 8)
+    pcr_digest = hashlib.sha256(b''.join(bytes.fromhex(values[pcr]) for pcr in sorted(values))).digest()
+    selection = struct.pack('>IHB', 1, 0x000B, 3) + bytes(select)
+    return hashlib.sha256(bytes(32) + struct.pack('>I', 0x17F) + selection + pcr_digest).hexdigest()
+
+
+# --- This boot's event log ------------------------------------------------
+
+def boot_model(log):
+    """The PCR 4/7/9/12 records of this boot, and which ones a new entry replaces."""
+    events = {pcr: [record for record in log['log'] if record['pcr'] == pcr] for pcr in PCRS}
+    states = {state['pcr']: state for state in log['pcrs']}
+    for pcr in PCRS:
+        if not states.get(pcr, {}).get('hashMatchesEventLog'):
+            raise Failure('PCR %d does not match the TPM event log; cannot predict it.' % pcr)
+    apps = [i for i, record in enumerate(events[4]) if record['event'] == 'efi-boot-services-application']
+    if len(apps) != 2 or not events[4][apps[0]]['description'].startswith('File: '):
+        raise Failure('PCR 4 does not show one boot loader followed by one kernel; this boot path is not modelled.')
+    if [record['description'] for record in events[9]] != ['Linux: kernel command line', 'Linux: initrd']:
+        raise Failure('PCR 9 does not hold exactly the kernel command line and one initrd; not modelled.')
+    if [record['event'] for record in events[12]] != ['ipl']:
+        raise Failure('PCR 12 does not hold exactly the boot loader command line; not modelled.')
+    return {
+        'events': {pcr: [record['sha256'] for record in records] for pcr, records in events.items()},
+        'loader_index': apps[0],
+        'kernel_index': apps[1],
+        'loader_path': events[4][apps[0]]['description'][len('File: '):],
+        'live': {pcr: states[pcr]['observedSHA256'] for pcr in PCRS},
+    }
+
+
+def booted_digests(model):
+    events = model['events']
+    return {'loader': events[4][model['loader_index']], 'kernel': events[4][model['kernel_index']],
+            'cmdline': events[9][0], 'initrd': events[9][1]}
+
+
+def predict(model, digests):
+    """PCR values a boot measuring these digests produces, all else as this boot."""
+    pcr4 = list(model['events'][4])
+    pcr4[model['loader_index']] = digests['loader']
+    pcr4[model['kernel_index']] = digests['kernel']
+    return {4: extend(pcr4), 7: extend(model['events'][7]),
+            9: extend([digests['cmdline'], digests['initrd']]), 12: extend([digests['cmdline']])}
+
+
+# --- Boot entries ---------------------------------------------------------
+
+def parse_entry(path):
+    fields = {}
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        key, _, value = line.partition(' ') if ' ' in line else line.partition('\t')
+        fields.setdefault(key.strip(), []).append(value.strip())
+    return fields
+
+
+def entry_command_line(fields):
+    """The load options systemd-boot hands a Type 1 kernel (and measures to PCR 12)."""
+    initrds = ['initrd=' + path.replace('/', '\\') for path in fields.get('initrd', [])]
+    return ' '.join(initrds + fields.get('options', []))
+
+
+def eligible(path, fields):
+    if SNAPSHOT_ENTRY.search(path.name):
+        return 'snapshot entry'
+    if UNMODELLED_KEYS & set(fields):
+        return 'uses ' + ', '.join(sorted(UNMODELLED_KEYS & set(fields)))
+    if len(fields.get('linux', [])) != 1 or len(fields.get('initrd', [])) != 1 or not fields.get('options'):
+        return 'needs one linux, one initrd and options'
+    return None
+
+
+def efi_string(name):
+    path = EFIVARS / ('%s-%s' % (name, LOADER_GUID))
+    try:
+        return path.read_bytes()[4:].decode('utf-16-le').rstrip('\0')
+    except OSError:
+        return None
+
+
+def boot_dirs():
+    if os.environ.get('ARCH_SETUPS_ESP'):
+        esp = Path(os.environ['ARCH_SETUPS_ESP'])
+        return esp, esp
+    esp = Path(checked(['bootctl', '--print-esp-path']).strip())
+    boot = subprocess.run(['bootctl', '--print-boot-path'], capture_output=True, text=True)
+    return esp, Path(boot.stdout.strip()) if boot.returncode == 0 and boot.stdout.strip() else esp
+
+
+def efi_path(root, path):
+    return root / path.replace('\\', '/').lstrip('/')
+
+
+class Digests:
+    """sha256 digests systemd-pcrlock computes for what a boot measures."""
+
+    def __init__(self):
+        self.cache = {}
+
+    def _lock(self, verb, source, pcr=None):
+        key = (verb, str(source))
+        if key not in self.cache:
+            with tempfile.TemporaryDirectory(prefix='tpm-unlock-') as tmp:
+                out = Path(tmp) / 'component.pcrlock'
+                args = [PCRLOCK, verb, '--pcrlock=' + str(out)]
+                if pcr is not None:
+                    args.append('--pcr=%d' % pcr)
+                checked(args + [str(source)])
+                records = json.loads(out.read_text())['records']
+            if len(records) != 1:
+                raise Failure('%s produced %d records for %s, expected one.' % (verb, len(records), source))
+            self.cache[key] = next(d['digest'] for d in records[0]['digests'] if d['hashAlg'] == 'sha256')
+        return self.cache[key]
+
+    def pe(self, path):
+        return self._lock('lock-pe', path, 4)
+
+    def initrd(self, path):
+        return self._lock('lock-kernel-initrd', path)
+
+    def cmdline(self, text):
+        with tempfile.NamedTemporaryFile('w', prefix='tpm-unlock-cmdline-', delete=False) as handle:
+            handle.write(text + '\n')
+        try:
+            key = ('lock-kernel-cmdline', text)
+            if key not in self.cache:
+                self.cache[key] = self._lock('lock-kernel-cmdline', handle.name)
+            return self.cache[key]
+        finally:
+            os.unlink(handle.name)
+
+
+def targets(model, digests):
+    """Predicted PCR values for each boot entry that should unlock unattended."""
+    esp, boot = boot_dirs()
+    loader = digests.pe(efi_path(esp, model['loader_path']))
+    found, skipped = [], []
+    entries = sorted((boot / 'loader/entries').glob('*.conf'), key=lambda p: p.stat().st_mtime, reverse=True)
+    for path in entries:
+        fields = parse_entry(path)
+        reason = eligible(path, fields)
+        if reason:
+            skipped.append((path.name, reason))
+            continue
+        parts = {'loader': loader,
+                 'kernel': digests.pe(efi_path(boot, fields['linux'][0])),
+                 'initrd': digests.initrd(efi_path(boot, fields['initrd'][0])),
+                 'cmdline': digests.cmdline(entry_command_line(fields))}
+        found.append({'entry': path.name, 'digests': parts, 'values': predict(model, parts)})
+    for extra in found[MAX_TARGETS:]:
+        skipped.append((extra['entry'], 'more than %d entries' % MAX_TARGETS))
+    return found[:MAX_TARGETS], skipped
+
+
+def verify_model(model, found):
+    """The entry that started this boot must reproduce this boot's measurements.
+
+    Its files may have been replaced since boot (an update before reboot); the
+    command line composition is only proven wrong when the kernel and initrd
+    still match and the command line digest alone differs.
+    """
+    booted = efi_string('LoaderEntrySelected')
+    measured = booted_digests(model)
+    for target in found:
+        if target['entry'] != booted:
+            continue
+        parts = target['digests']
+        if parts == measured:
+            return 'verified'
+        if parts['kernel'] == measured['kernel'] and parts['initrd'] == measured['initrd']:
+            raise Failure('The command line predicted for %s does not match what this boot measured; '
+                          'not enrolling predictions that would not unlock.' % booted)
+        return 'changed since boot'
+    return 'not installed' if booted else 'unknown'
+
+
+# --- LUKS ------------------------------------------------------------------
+
+def luks_device():
+    if os.environ.get('ARCH_SETUPS_TPM_DEVICE'):
+        return os.environ['ARCH_SETUPS_TPM_DEVICE']
+    source = checked(['findmnt', '-nvo', 'SOURCE', '/']).strip()
+    lines = checked(['lsblk', '-nrpso', 'NAME,FSTYPE', source]).splitlines()
+    devices = [line.split()[0] for line in lines if line.split()[1:] == ['crypto_LUKS']]
+    if len(devices) != 1:
+        raise Failure('Expected the root file system on exactly one LUKS device, found %d.' % len(devices))
+    return devices[0]
+
+
+def is_managed(token):
+    return (token.get('type') == 'systemd-tpm2' and sorted(token.get('tpm2-pcrs', [])) == list(PCRS)
+            and token.get('tpm2-pcr-bank') == 'sha256' and not token.get('tpm2-pin')
+            and not token.get('tpm2-pubkey') and not token.get('tpm2_pcrlock') and not token.get('tpm2-pcrlock')
+            and len(token.get('keyslots', [])) == 1)
+
+
+def managed_slots(device):
+    """{slot: policy hash} for the TPM2 slots this helper manages."""
+    metadata = json.loads(checked(['cryptsetup', 'luksDump', '--dump-json-metadata', device]))
+    return {int(token['keyslots'][0]): token.get('tpm2-policy-hash', '')
+            for token in metadata.get('tokens', {}).values() if is_managed(token)}
+
+
+def plan(found, live, slots):
+    """Which predictions to enroll and which managed slots to wipe.
+
+    Keeps one slot per wanted policy: each entry's prediction and this boot's
+    own state, which authorizes later refreshes until the next boot.
+    """
+    wanted = {policy_hash(target['values']): target['entry'] for target in found}
+    keep = set(wanted) | {policy_hash(live)}
+    seen, wipe = set(), []
+    for slot, digest in sorted(slots.items()):
+        if digest in keep and digest not in seen:
+            seen.add(digest)
+        else:
+            wipe.append(slot)
+    enroll = [target for target in found if policy_hash(target['values']) not in seen]
+    unique, enrolled = [], set()
+    for target in enroll:
+        digest = policy_hash(target['values'])
+        if digest not in enrolled:
+            enrolled.add(digest)
+            unique.append(target)
+    return unique, wipe
+
+
+def pcr_argument(values):
+    return '--tpm2-pcrs=' + '+'.join('%d:sha256=%s' % (pcr, values[pcr]) for pcr in PCRS)
+
+
+def cryptenroll(args, interactive=False):
+    command = ['systemd-cryptenroll'] + args
+    if interactive:
+        if subprocess.run(command).returncode:
+            raise Failure('systemd-cryptenroll failed.')
+    else:
+        checked(command)
+
+
+# --- Commands -------------------------------------------------------------
+
+def load_model():
+    return boot_model(json.loads(checked([PCRLOCK, 'log', '--json=short'])))
+
+
+def gather():
+    model = load_model()
+    found, skipped = targets(model, Digests())
+    check = verify_model(model, found)
+    device = luks_device()
+    return model, found, skipped, check, device, managed_slots(device)
+
+
+def refresh(mode, key_file=None):
+    model, found, skipped, check, device, slots = gather()
+    live = policy_hash(model['live'])
+    enroll, wipe = plan(found, model['live'], slots)
+    if mode == 'tpm' and enroll and live not in slots.values():
+        raise Failure('No TPM slot matches this boot (it was unlocked with the password), so new boot '
+                      'entries cannot be enrolled unattended. Run: sudo arch-setups-tpm-unlock enroll')
+    if mode == 'tpm':
+        unlock = ['--unlock-tpm2-device=auto']
+    elif key_file:
+        unlock = ['--unlock-key-file=' + key_file]
+    else:
+        unlock = []
+    for target in enroll:
+        print('Enrolling a TPM slot for %s' % target['entry'], flush=True)
+        cryptenroll([device, '--tpm2-device=auto', pcr_argument(target['values'])] + unlock,
+                    interactive=(mode == 'password' and not key_file))
+    after = managed_slots(device)
+    for target in enroll:
+        if policy_hash(target['values']) not in after.values():
+            raise Failure('systemd-cryptenroll stored a different TPM policy than predicted for %s; '
+                          'kept every existing slot.' % target['entry'])
+    for slot in wipe:
+        print('Removing stale TPM slot %d' % slot, flush=True)
+        cryptenroll([device, '--wipe-slot=%d' % slot])
+    if not enroll and not wipe:
+        print('TPM unlock is current for %s.' % ', '.join(t['entry'] for t in found) if found
+              else 'No boot entry to seal TPM unlock to.')
+    if check == 'not installed':
+        print('Note: the entry this boot started from is no longer installed.')
+    return 0
+
+
+def status(check_only):
+    model, found, skipped, check, device, slots = gather()
+    by_policy = {digest: slot for slot, digest in sorted(slots.items(), reverse=True)}
+    live = policy_hash(model['live'])
+    ok = bool(found)
+    print('device     %s' % device)
+    print('booted     %s (%s)' % (efi_string('LoaderEntrySelected') or 'unknown', check))
+    print('this boot  %s' % ('TPM slot %d' % by_policy[live] if live in by_policy else 'no TPM slot (password)'))
+    for target in found:
+        slot = by_policy.get(policy_hash(target['values']))
+        ok = ok and slot is not None
+        print('entry      %s  %s' % (target['entry'], 'TPM slot %d' % slot if slot is not None else 'NOT ENROLLED'))
+    for name, reason in skipped:
+        print('skipped    %s  (%s, password)' % (name, reason))
+    wanted = {policy_hash(target['values']) for target in found} | {live}
+    for slot, digest in sorted(slots.items()):
+        if digest not in wanted:
+            print('stale      TPM slot %d (removed on next refresh)' % slot)
+    if not check_only:
+        print('state      %s' % ('current' if ok else 'needs refresh or enroll'))
+    return 0 if ok or not check_only else 1
+
+
+def disable():
+    device = luks_device()
+    for slot in sorted(managed_slots(device)):
+        print('Removing TPM slot %d' % slot, flush=True)
+        cryptenroll([device, '--wipe-slot=%d' % slot])
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest='command', required=True)
+    command = sub.add_parser('status', help='Show which boot entries unlock with the TPM.')
+    command.add_argument('--check', action='store_true', help='Exit 1 unless every entry is enrolled.')
+    command = sub.add_parser('refresh', help='Enroll new entries using this boot\'s TPM slot; drop stale slots.')
+    command.add_argument('--hook', action='store_true', help='Report problems but always exit 0 (pacman, shutdown).')
+    command = sub.add_parser('enroll', help='Like refresh, authorized with the disk password.')
+    command.add_argument('--key-file', help='Read the disk password from FILE instead of prompting.')
+    sub.add_parser('disable', help='Wipe every TPM slot this helper manages.')
+    args = parser.parse_args()
+    if os.geteuid() != 0 and not os.environ.get('ARCH_SETUPS_TPM_DEVICE'):
+        print('Run as root.', file=sys.stderr)
+        return 1
+    with open(LOCK_PATH, 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            if args.command == 'status':
+                return status(args.check)
+            if args.command == 'refresh':
+                return refresh('tpm')
+            if args.command == 'enroll':
+                return refresh('password', args.key_file)
+            return disable()
+        except Failure as error:
+            print('arch-setups-tpm-unlock: %s' % error, file=sys.stderr)
+            return 0 if getattr(args, 'hook', False) else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
