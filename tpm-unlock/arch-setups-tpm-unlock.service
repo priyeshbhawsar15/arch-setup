@@ -1,0 +1,20 @@
+# Managed by arch-setups/install-tpm-unlock.sh
+# At boot, drops TPM slots for entries that are gone. At shutdown (ExecStop,
+# while /boot and the root volume are still mounted), seals any boot entry
+# published outside a pacman transaction, such as an initramfs rebuilt by an
+# Omarchy command, so the next boot still unlocks unattended.
+[Unit]
+Description=Keep TPM disk unlock sealed to the installed boot entries
+ConditionSecurity=tpm2
+After=local-fs.target tpm2.target
+RequiresMountsFor=/boot /var/lib
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/arch-setups-tpm-unlock refresh --hook
+ExecStop=/usr/local/bin/arch-setups-tpm-unlock refresh --hook
+TimeoutStopSec=2min
+
+[Install]
+WantedBy=multi-user.target
