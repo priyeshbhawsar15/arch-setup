@@ -184,3 +184,57 @@ esac''')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(os.access(target, os.X_OK))
 
+
+
+class HermesDesktopTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.home = self.base / "home"
+        self.data = self.home / ".local/share"
+        self.bin = self.base / "bin"
+        self.bin.mkdir(parents=True)
+        self.calls = self.base / "calls"
+        self.setup = self.base / "arch-setups"
+        self.setup.mkdir()
+        for name in ("install-hermes-desktop.sh", "lib.sh"):
+            shutil.copy2(ROOT / name, self.setup / name)
+        self.fake("omarchy", f'echo "omarchy $*" >> "{self.calls}"')
+        self.fake("pacman", f'[[ -e "{self.base}/old-package" ]]')
+        self.fake("uname", "echo x86_64")
+        # A download whose bytes do not match the pinned checksum.
+        self.fake("curl", 'while [[ $# -gt 1 ]]; do [[ $1 == -o ]] && out=$2; shift; done; echo tampered > "$out"')
+        self.env = dict(os.environ, HOME=str(self.home), XDG_DATA_HOME=str(self.data),
+                        PATH=f"{self.bin}:{os.environ['PATH']}")
+
+    def fake(self, name, body):
+        path = self.bin / name
+        path.write_text(f"#!/bin/bash\n{body}\n")
+        path.chmod(0o755)
+
+    def run_installer(self):
+        return subprocess.run(["bash", str(self.setup / "install-hermes-desktop.sh")],
+                              env=self.env, capture_output=True, text=True)
+
+    def test_existing_installation_is_left_alone(self):
+        for relative in ("hermes-desktop/Hermes.AppImage", "applications/hermes-desktop.desktop",
+                         "icons/hicolor/512x512/apps/hermes-desktop.png"):
+            path = self.data / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("self-updated fixture\n")
+            path.chmod(0o755)
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("already installed", result.stdout)
+        self.assertFalse(self.calls.exists())
+        self.assertEqual((self.data / "hermes-desktop/Hermes.AppImage").read_text(), "self-updated fixture\n")
+
+    def test_old_package_is_dropped_and_bad_download_installs_nothing(self):
+        (self.base / "old-package").touch()
+        result = self.run_installer()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("checksum", result.stdout)
+        self.assertIn("omarchy pkg drop hermes-desktop", self.calls.read_text())
+        self.assertEqual(list((self.data / "hermes-desktop").iterdir()), [])
+        self.assertFalse((self.data / "applications/hermes-desktop.desktop").exists())
