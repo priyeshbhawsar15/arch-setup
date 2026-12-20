@@ -10,7 +10,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.system-metrics"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-system-metrics.git"
-plugin_commit="6e5e99225564d0432c3c0b672da80481b4797d57"
+plugin_commit="e8cbd011eef35883e79d20e334a324b3e69faec8"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 
 require_omarchy
@@ -71,6 +71,7 @@ disable_plugin() {
     omarchy plugin disable "$plugin_id"
   fi
   remove_plugin_helper system-metrics-collector "$plugin_dir/bin/system-metrics-collector"
+  remove_widget_glass system-metrics
   log "System Metrics HUD is disabled."
 }
 
@@ -113,6 +114,7 @@ else
 fi
 
 reconcile_plugin_helper system-metrics-collector "$plugin_dir/bin/system-metrics-collector"
+install_widget_glass system-metrics omarchy-system-metrics-hud install-system-metrics.sh
 
 if plugin_is_enabled && [[ "$checkout_changed" == false ]]; then
   log "System Metrics HUD is already installed."
@@ -126,6 +128,6 @@ fi
 enable_plugin
 if [[ "$checkout_changed" == true ]]; then
   # An existing QML service can retain its old component after a pin update.
-  omarchy restart shell
+  restart_shell_and_wait
 fi
 log "Installed and activated System Metrics HUD at $plugin_commit."

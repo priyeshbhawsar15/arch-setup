@@ -10,7 +10,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.weather-widget"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-weather-widget.git"
-plugin_commit="79e2550348dd32da306358524a51daeb34142324"
+plugin_commit="cdf7ee6af8935992677f16b15c1ada99f06f0e55"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 
 require_omarchy
@@ -71,6 +71,7 @@ disable_plugin() {
     omarchy plugin disable "$plugin_id"
   fi
   remove_plugin_helper weather-widget "$plugin_dir/bin/weather-widget"
+  remove_widget_glass weather-widget
   log "Weather Widget is disabled."
 }
 
@@ -110,6 +111,7 @@ else
 fi
 
 reconcile_plugin_helper weather-widget "$plugin_dir/bin/weather-widget"
+install_widget_glass weather-widget omarchy-weather-widget install-weather-widget.sh
 
 if plugin_is_enabled && [[ "$checkout_changed" == false ]]; then
   log "Weather Widget is already installed."
@@ -123,6 +125,6 @@ fi
 enable_plugin
 if [[ "$checkout_changed" == true ]]; then
   # An existing QML service can retain its old component after a pin update.
-  omarchy restart shell
+  restart_shell_and_wait
 fi
 log "Installed and activated Weather Widget at $plugin_commit."

@@ -7,7 +7,7 @@ feature_lifecycle "$0" "$@"
 require_omarchy
 plugin_id="priyesh.home-assistant"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-home-assistant.git"
-plugin_commit="78dbd1e2c7739ce40777a6901925de9bf924b483"
+plugin_commit="fda0f0fae5cb69db6e63ef1ef1cb2fcc5ca1486c"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 venv="$HOME/.local/share/omarchy-home-assistant/venv"
 config="$HOME/.config/omarchy/home-assistant.json"
@@ -97,7 +97,7 @@ for ((attempt=0; attempt<40; attempt++)); do
   sleep 0.05
 done
 omarchy plugin enable "$plugin_id"
-if [[ "$changed" == true ]]; then omarchy restart shell; fi
+if [[ "$changed" == true ]]; then restart_shell_and_wait; fi
 enabled || fail "plugin did not enable"
 log "Installed Home Assistant widget at $plugin_commit."
 log "Configure HA token (0600) and entity mappings locally; credentials are never deployed by this repository."

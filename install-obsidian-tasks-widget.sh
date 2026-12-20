@@ -10,7 +10,7 @@ feature_lifecycle "$0" "$@"
 
 plugin_id="priyesh.obsidian-tasks"
 plugin_url="https://github.com/priyeshbhawsar15/omarchy-obsidian-tasks.git"
-plugin_commit="4a10cc70ceea646f145fcdde6ce57789ea917740"
+plugin_commit="befc99e1b38753fabbeb321818f514fade330e03"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 config_file="$HOME/.config/omarchy/obsidian-tasks.json"
 
@@ -133,6 +133,6 @@ fi
 enable_plugin
 if [[ "$checkout_changed" == true ]]; then
   # An existing QML service can retain its old component after a pin update.
-  omarchy restart shell
+  restart_shell_and_wait
 fi
 log "Installed and activated Obsidian Tasks widget at $plugin_commit."
