@@ -82,6 +82,31 @@ class MenuEditsTest(unittest.TestCase):
             '\n'.join(l for l in text.splitlines() if not l.strip().startswith('//')))),
             ["style.lock-explorer", "style.theme"])
 
+    def test_merge_keeps_menu_valid_without_the_shibumi_block(self):
+        # Shibumi cuts its whole marked block out before it parses the menu.
+        # An entry added below the block needs the comma inside it, which made
+        # every later Shibumi update fail (it did on 2026-12-24).
+        block = ('  // shibumi-picker-routing-start\n{lead}'
+                 '  "appearance.theme": {{"label": "Theme"}}\n'
+                 '  // shibumi-picker-routing-end\n')
+        for name, before, lead in (
+                ('separator inside the block', '  "style.custom": {"label": "Mine"}\n', '  ,\n'),
+                ('comma before the block', '  "style.custom": {"label": "Mine"},\n', ''),
+                ('nothing before the block', '', '')):
+            with self.subTest(name):
+                self.menu.write_text('{\n' + before + block.format(lead=lead) + '}\n')
+                for key in ('system.windows', 'system.other'):
+                    result = self.run_edit('merge-menu', json.dumps({key: {'label': key}}))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                text = self.menu.read_text()
+                self.assertIn('"appearance.theme"', text)
+                start = text.index('  // shibumi-picker-routing-start')
+                marker = '// shibumi-picker-routing-end\n'
+                self.menu.write_text(text[:start] + text[text.index(marker) + len(marker):])
+                result = self.run_edit('check-menu', json.dumps(
+                    {key: {'label': key} for key in ('system.windows', 'system.other')}))
+                self.assertEqual(result.returncode, 0, result.stderr + self.menu.read_text())
+
     def test_invalid_input_never_overwrites_original(self):
         original = '{"custom": {broken}\n}'
         self.menu.write_text(original)
