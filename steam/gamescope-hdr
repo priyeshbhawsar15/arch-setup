@@ -19,6 +19,12 @@ if [[ -f "$display_settings" ]] && command -v jq >/dev/null; then
   [[ -n "$display_mode" ]] || display_mode="$(jq -r '.mode // empty | strings' "$display_settings" 2>/dev/null || true)"
   stream_monitor="$(jq -r '.streamMonitor // empty | strings' "$display_settings" 2>/dev/null || true)"
 fi
+# While Sunshine streams with the main monitor off, games belong on the stream
+# monitor. An explicit ARCH_SETUPS_GAME_DISPLAY still wins.
+stream_toggle="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr/sunshine-stream-landscape.lua"
+if [[ -z "${ARCH_SETUPS_GAME_DISPLAY:-}" ]] && grep -qs 'disabled = true' "$stream_toggle"; then
+  display_mode=1080p-sdr
+fi
 [[ "$display_mode" == 1080p-sdr ]] || display_mode=4k-hdr
 
 selector="${ARCH_SETUPS_GAME_MONITOR:-}"

@@ -84,14 +84,23 @@ def load_config(path):
 
 def validate_sunshine_stream(stream, roles):
     """Optional: displays turned landscape while the main Sunshine host streams."""
-    if not isinstance(stream, dict) or set(stream) != {'capture', 'landscape'}:
-        raise ValueError('sunshineStream needs exactly capture and landscape')
+    if not isinstance(stream, dict) or not {'capture', 'landscape'} <= set(stream) <= {'capture', 'landscape', 'mirror', 'off'}:
+        raise ValueError('sunshineStream needs capture and landscape, and may add mirror and off')
     landscape = stream['landscape']
     if not isinstance(landscape, list) or not landscape or len(set(landscape)) != len(landscape):
         raise ValueError('sunshineStream.landscape must list distinct monitor roles')
     if stream['capture'] not in landscape:
         raise ValueError('sunshineStream.capture must be one of its landscape roles')
-    for role in landscape:
+    mirror, off = stream.get('mirror', []), stream.get('off', [])
+    if not isinstance(mirror, list) or not isinstance(off, list):
+        raise ValueError('sunshineStream mirror and off must be lists of monitor roles')
+    used = landscape + mirror + off
+    if len(set(used)) != len(used):
+        raise ValueError('a sunshineStream role can only be one of landscape, mirror or off')
+    for role in off:
+        if role not in roles or 'description' not in roles[role]:
+            raise ValueError(f'sunshineStream role {role} must be a monitor with a description')
+    for role in landscape + mirror:
         entry = roles.get(role)
         # Sunshine captures by connector name, so the stream monitor is found by its
         # EDID identity, and the landscape layout needs fixed sizes and positions.

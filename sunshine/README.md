@@ -78,8 +78,16 @@ Omarchy; rerun the installer afterward. See `PLUGINS.md` for removal and
 Portrait monitors reach the stream sideways: KMS capture sends the panel's
 unrotated picture. While the main host streams, the monitors listed in
 `monitor-layout.json` under `sunshineStream.landscape` therefore turn landscape,
-side by side from the first one's position. On the desk these are both Lenovo
-side monitors; the stream shows `sunshineStream.capture`, the left one.
+side by side from the first one's position. The stream shows
+`sunshineStream.capture`. Two optional lists cover the other monitors:
+`mirror` shows the streamed picture on them and `off` turns them off.
+
+On the desk the left Lenovo is streamed, the right Lenovo mirrors it and the
+OLED is off. Windows on the OLED move to the streamed monitor and Hyprland
+returns their workspaces when the OLED comes back. `mirror` and `off` only apply
+while the streamed monitor is on, so the desk is never left without a picture.
+To put the normal layout back by hand, for example over SSH, run
+`~/.local/lib/arch-setups/sunshine-stream-display.py finish`.
 
 - **Starting a stream:** Sunshine runs the helper before every app
   (`global_prep_cmd`). It writes the Hyprland toggle
@@ -105,6 +113,16 @@ side monitors; the stream shows `sunshineStream.capture`, the left one.
   first focus the streamed monitor and then switch or move to its own
   workspaces. A stream also starts with focus on the streamed monitor. The
   toggle's removal restores Omarchy's bindings.
+- **Starting a stream on a locked PC:** after a few minutes the lock screen
+  disables both Lenovos, and Sunshine looks for its monitor before it runs any
+  command. That first attempt fails with "Is a display connected and turned
+  on?". The service sees it in the log and switches Lock Explorer to
+  `sides-awake`, so starting the stream again a few seconds later works. The PC
+  stays locked. Without a client the previous mode returns after five minutes.
+  If the PC locks during a stream, the side monitors stay lit too.
+- **Games:** while the stream has the main monitor off, `steam-gamescope-hdr`
+  launches games at 1080p SDR on the stream monitor. `ARCH_SETUPS_GAME_DISPLAY`
+  still overrides it. Games already running are not changed.
 - **Which monitor is streamed:** connector names change when the OLED is
   switched on or off. The launcher finds the capture monitor by its EDID serial
   and passes its connector as `output_name`. While no client is connected the
