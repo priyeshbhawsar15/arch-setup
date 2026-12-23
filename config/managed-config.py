@@ -16,6 +16,11 @@ import time
 LEXEME = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|[{}\[\]:,]|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null', re.S)
 
 
+# Shibumi removes everything between its markers before parsing the menu, so no
+# comma another entry depends on may end up inside.
+SHIBUMI_BLOCK_START = '// shibumi-picker-routing-start'
+
+
 def parse_menu(text):
     """Validate JSONC and retain token spans used for surgical edits."""
     tokens = []
@@ -61,6 +66,14 @@ def parse_menu(text):
     return data, entries, tokens[-1][1]
 
 
+def foreign_block_start(text):
+    """Offset of Shibumi's generated block, or None when there is none."""
+    for match in LEXEME.finditer(text):
+        if match.group().strip() == SHIBUMI_BLOCK_START:
+            return match.start()
+    return None
+
+
 def merge_key(text, key, value):
     data, entries, closing = parse_menu(text)
     if key in data and data[key] == value:
@@ -69,12 +82,22 @@ def merge_key(text, key, value):
     if key in entries:
         _, start, end, _, _ = entries[key]
         return text[:start] + encoded + text[end:]
+    member = json.dumps(key, ensure_ascii=False) + ': ' + encoded
+    block = foreign_block_start(text)
+    if block is not None:
+        above = [entry for entry in entries.values() if entry[0] < block]
+        if not above:
+            return text[:block] + member + ',\n  ' + text[block:]
+        _, _, end, comma, _ = above[-1]
+        if comma is not None and comma < block:
+            return text[:comma + 1] + '\n  ' + member + ',' + text[comma + 1:]
+        return text[:end] + ',\n  ' + member + text[end:]
     if entries:
         last = next(reversed(entries.values()))
         if last[3] is None:
             text = text[:last[2]] + ',' + text[last[2]:]
             closing += 1
-    addition = '\n  ' + json.dumps(key, ensure_ascii=False) + ': ' + encoded + '\n'
+    addition = '\n  ' + member + '\n'
     return text[:closing] + addition + text[closing:]
 
 

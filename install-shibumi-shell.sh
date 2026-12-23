@@ -12,7 +12,7 @@ feature_lifecycle "$0" "$@"
 
 suite_url="https://github.com/priyeshbhawsar15/Shibumi-Shell.git"
 suite_tag="v0.2.9"
-suite_commit="c8c5252b14cb42580ee4c5a47f142cb00434fd67"
+suite_commit="1b5238098231c7fd842fc32a10e049c95696ebcf"
 suite_dir="$HOME/.local/share/shibumi-shell/$suite_commit"
 suite_state="$HOME/.local/state/shibumi/install.json"
 shell_config="$HOME/.config/omarchy/shell.json"
