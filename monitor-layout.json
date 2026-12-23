@@ -12,7 +12,7 @@
   "lockMain": "main",
   "lockSides": ["side_left", "side_right"],
   "lockDisable": ["side_left", "side_right"],
-  "sunshineStream": {"capture": "side_left", "landscape": ["side_left", "side_right"]},
+  "sunshineStream": {"capture": "side_left", "landscape": ["side_left"], "mirror": ["side_right"], "off": ["main"]},
   "widgetTargets": {
     ".config/omarchy/obsidian-tasks.json": "side_left",
     ".config/omarchy/omniroute-quota.json": "side_right",

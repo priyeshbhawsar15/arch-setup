@@ -26,6 +26,13 @@ layout = load('stream_monitor_layout', REPO / 'hypr/scripts/monitor-layout.py')
 
 LEFT = 'Lenovo Group Limited LEN S22e-19 0x01010101'
 RIGHT = 'Lenovo Group Limited LEN S22e-19 0x59333830'
+MAIN = 'Microstep MAG321UP OLED'
+
+
+def side_by_side():
+    policy = layout.load_config(REPO / 'monitor-layout.json')
+    policy['sunshineStream'] = {'capture': 'side_left', 'landscape': ['side_left', 'side_right']}
+    return display.render_config(policy)
 
 
 def edid(name, serial, serial_text=''):
@@ -39,11 +46,18 @@ def edid(name, serial, serial_text=''):
 
 
 class PolicyTests(unittest.TestCase):
-    def test_desk_policy_puts_both_side_monitors_landscape_side_by_side(self):
+    def test_desk_policy_streams_left_mirrors_right_and_turns_the_oled_off(self):
         rendered = display.render_config(layout.load_config(REPO / 'monitor-layout.json'))
         self.assertEqual(rendered['capture'], LEFT)
+        self.assertEqual([(d['description'], d['x'], d['y']) for d in rendered['landscape']], [(LEFT, 2560, 0)])
+        self.assertEqual([d['description'] for d in rendered['mirror']], [RIGHT])
+        self.assertEqual(rendered['off'], [MAIN])
+
+    def test_two_landscape_monitors_sit_side_by_side(self):
+        rendered = side_by_side()
         self.assertEqual([(d['description'], d['x'], d['y']) for d in rendered['landscape']],
                          [(LEFT, 2560, 0), (RIGHT, 4480, 0)])
+        self.assertEqual((rendered['mirror'], rendered['off']), ([], []))
 
     def test_hosts_without_the_setting_render_nothing(self):
         self.assertIsNone(display.render_config(layout.load_config(REPO / 'profiles/laptop.json')))
@@ -53,7 +67,11 @@ class PolicyTests(unittest.TestCase):
         for stream in ({'capture': 'main', 'landscape': ['side_left']},
                        {'capture': 'side_left', 'landscape': ['side_left', 'side_left']},
                        {'capture': 'side_left', 'landscape': ['side_left', 'nope']},
-                       {'capture': 'side_left'}):
+                       {'capture': 'side_left'},
+                       {'capture': 'side_left', 'landscape': ['side_left'], 'off': ['side_left']},
+                       {'capture': 'side_left', 'landscape': ['side_left'], 'mirror': ['main'], 'off': ['main']},
+                       {'capture': 'side_left', 'landscape': ['side_left'], 'off': ['nope']},
+                       {'capture': 'side_left', 'landscape': ['side_left'], 'mirror': 'side_right'}):
             policy = dict(base, sunshineStream=stream)
             with tempfile.NamedTemporaryFile('w', suffix='.json') as file:
                 json.dump(policy, file)
@@ -75,12 +93,15 @@ HARNESS = '''
 local rules = {}
 hl = {
   get_monitors = function() return MONITORS end,
-  monitor = function(rule) rules[#rules + 1] = rule.output .. "|" .. rule.position .. "|" .. rule.transform end,
+  monitor = function(rule)
+    rules[#rules + 1] = rule.output .. "|" .. (rule.disabled and "off" or rule.mirror and "mirror " .. rule.mirror
+      or rule.position .. "|" .. rule.transform)
+  end,
 }
 dofile(arg[1])
 print(table.concat(rules, ","))
 '''
-SIDES = '{ description = "%s" }, { description = "%s" }' % (LEFT, RIGHT)
+SIDES = '{ description = "%s", name = "DP-5" }, { description = "%s", name = "DP-4" }' % (LEFT, RIGHT)
 OLED = '{ description = "Microstep MAG321UP OLED", name = "DP-6" }'
 
 # Omarchy's workspace actions, recording which monitor has focus when they run.
@@ -123,8 +144,8 @@ KEYS = ('SUPER + code:12', 'SUPER + code:12', 'SUPER + SHIFT + code:19', 'SUPER 
 
 @unittest.skipUnless(shutil.which('lua'), 'Lua interpreter required')
 class ToggleTests(unittest.TestCase):
-    def evaluate(self, signature, session, monitors=SIDES + ', ' + OLED):
-        config = display.render_config(layout.load_config(REPO / 'monitor-layout.json'))
+    def evaluate(self, signature, session, monitors=SIDES + ', ' + OLED, config=None):
+        config = config or side_by_side()
         with tempfile.TemporaryDirectory() as tmp:
             toggle = Path(tmp) / 'toggle.lua'
             toggle.write_text(display.toggle_lua(config, signature))
@@ -142,6 +163,19 @@ class ToggleTests(unittest.TestCase):
         # Otherwise the stream cursor drifts: Sunshine measures from 0,0.
         self.assertEqual(self.evaluate('abc', 'abc', SIDES),
                          f'desc:{LEFT}|0x0|0,desc:{RIGHT}|1920x0|0')
+
+    def desk(self, monitors):
+        return self.evaluate('abc', 'abc', monitors, display.render_config(layout.load_config(REPO / 'monitor-layout.json')))
+
+    def test_desk_layout_mirrors_the_stream_and_turns_the_oled_off(self):
+        # The streamed monitor is then the only desktop, so it starts at 0,0.
+        expected = f'desc:{LEFT}|0x0|0,desc:{RIGHT}|mirror DP-5,desc:{MAIN}|off'
+        self.assertEqual(self.desk(SIDES + ', ' + OLED), expected)
+        # A later reload finds the OLED off and the mirror gone from the list.
+        self.assertEqual(self.desk('{ description = "%s", name = "DP-5" }' % LEFT), expected)
+
+    def test_nothing_is_turned_off_while_the_streamed_monitor_is_missing(self):
+        self.assertEqual(self.desk(OLED), f'desc:{LEFT}|2560x0|0')
 
     def test_a_new_login_ignores_a_leftover_toggle(self):
         self.assertEqual(self.evaluate('abc', 'other'), '')
@@ -310,6 +344,67 @@ class LifecycleTests(unittest.TestCase):
     def test_finish_without_a_stream_does_nothing(self):
         self.assertEqual(self.run_helper('finish').returncode, 0)
         self.assertFalse((self.home / 'hyprctl.log').exists())
+
+
+class LockHoldTests(unittest.TestCase):
+    def setUp(self):
+        self.now, self.calls = 0, []
+        self.state = {'requested': True, 'powerMode': 'normal'}
+        self.hold = display.LockHold(status=lambda: self.state, call=self.call, clock=lambda: self.now)
+
+    def call(self, command, mode):
+        self.calls.append(mode)
+        self.state['powerMode'] = mode
+        return 'ok'
+
+    def test_a_failed_launch_lights_the_sides_then_lets_them_sleep(self):
+        self.assertTrue(self.hold.wake())
+        self.assertEqual(self.calls, ['sides-awake'])
+        self.now = display.RETRY_SECONDS - 1
+        self.hold.tick(False)
+        self.assertEqual(self.calls, ['sides-awake'])
+        self.now += 1
+        self.hold.tick(False)
+        self.assertEqual(self.calls, ['sides-awake', 'normal'])
+
+    def test_a_connected_stream_holds_until_the_client_is_gone(self):
+        self.hold.wake()
+        self.hold.tick(True)
+        self.now = 10 * display.RETRY_SECONDS
+        self.hold.tick(True)
+        self.assertEqual(self.calls, ['sides-awake'])
+        self.hold.release()
+        self.assertEqual(self.calls, ['sides-awake', 'normal'])
+
+    def test_locking_during_a_stream_keeps_the_sides_lit(self):
+        self.state['requested'] = False
+        self.hold.tick(True)
+        self.assertEqual(self.calls, [])
+        self.state['requested'] = True
+        self.hold.tick(True)
+        self.assertEqual(self.calls, ['sides-awake'])
+
+    def test_an_unlocked_pc_or_a_chosen_mode_is_left_alone(self):
+        self.state['requested'] = False
+        self.assertFalse(self.hold.wake())
+        self.state.update(requested=True, powerMode='sides-awake')
+        self.hold.tick(True)
+        self.hold.release()
+        self.state['powerMode'] = 'off'
+        self.hold.tick(True)
+        self.assertEqual(self.calls, [])
+
+    def test_a_mode_picked_meanwhile_is_not_overwritten(self):
+        self.hold.wake()
+        self.state['powerMode'] = 'off'
+        self.hold.release()
+        self.assertEqual(self.calls, ['sides-awake'])
+
+    def test_the_watcher_reports_a_launch_without_a_display_once(self):
+        watcher = display.Watcher(clock=lambda: self.now)
+        watcher.line('[x]: Fatal: Unable to find display or encoder during startup.')
+        self.assertTrue(watcher.launch_failed())
+        self.assertFalse(watcher.launch_failed())
 
 
 class SunshinePrepTests(unittest.TestCase):

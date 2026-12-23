@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Managed by arch-setups/install-sunshine.sh
-"""Landscape side monitors only while the main Sunshine host streams.
+"""Stream layout for the monitors, only while the main Sunshine host streams.
 
 Portrait monitors reach the stream sideways, because KMS capture sends the
 panel's unrotated scanout. Sunshine runs `prepare` before an app starts and
@@ -9,6 +9,14 @@ host's log and restores portrait once the client stays away for the grace
 period. Sunshine measures the desktop for the stream mouse when a client
 connects, so a resumed app would keep the portrait layout: when the grace period
 ends with an app still running, `watch` restarts the host to end that app.
+
+The policy can also mirror the streamed monitor on others (`mirror`) and turn
+monitors off (`off`) for the length of the stream.
+
+Sunshine looks for the streamed monitor before it runs `prepare`, and the lock
+screen disables the side monitors after a while, so a launch on a locked PC
+fails. `watch` sees that failure and lights the side monitors, still locked, for
+the next attempt. It also keeps them lit if the PC locks during a stream.
 
 The rotation is a Hyprland toggle file, because toggles load after
 hyprmoncfg's rules and survive its reloads. It applies only to the Hyprland
@@ -34,6 +42,10 @@ MARKER = '-- Managed by arch-setups sunshine-stream-display'
 UNIT = 'app-dev.lizardbyte.app.Sunshine.service'
 GRACE_SECONDS = 120
 IDLE_CHECK_SECONDS = 30
+LOCK_CHECK_SECONDS = 15
+# How long a failed launch keeps the side monitors lit for another attempt.
+RETRY_SECONDS = 300
+NO_DISPLAY = 'Unable to find display or encoder'
 
 
 def log(message):
@@ -82,7 +94,9 @@ def render_config(policy):
         landscape.append({'description': entry['description'], 'mode': entry['mode'],
                           'scale': entry.get('scale', 1), 'x': x, 'y': y})
         x += round(width / entry.get('scale', 1))
-    return {'capture': roles[stream['capture']]['description'], 'landscape': landscape}
+    mirror = [{key: roles[role].get(key, 1) for key in ('description', 'mode', 'scale')} for role in stream.get('mirror', [])]
+    return {'capture': roles[stream['capture']]['description'], 'landscape': landscape,
+            'mirror': mirror, 'off': [roles[role]['description'] for role in stream.get('off', [])]}
 
 
 def position(entry):
@@ -136,19 +150,38 @@ def toggle_lua(config, signature):
     maps it across the monitors that exist. When no other monitor is on, the
     layout would start at the first one's usual position and the cursor would
     drift, so the landscape monitors then start at 0,0 instead.
+
+    Monitors are only turned off or mirrored while the streamed one is on, so a
+    missing stream monitor can never leave the desk without a picture.
     """
     first = config['landscape'][0]
-    names = '{ ' + ', '.join(f'[{json.dumps(d["description"])}] = true' for d in config['landscape']) + ' }'
+    mirror, off = config.get('mirror', []), config.get('off', [])
+
+    def lua_set(descriptions):
+        return '{ ' + ', '.join(f'[{json.dumps(d)}] = true' for d in descriptions) + ' }'
+    names = lua_set(d['description'] for d in config['landscape'])
+    unused = lua_set([d['description'] for d in mirror] + off)
     rules = []
     for display in config['landscape']:
         rules.append('  hl.monitor({ output = %s, mode = %s, position = string.format("%%dx%%d", %d - dx, %d - dy), '
                      'scale = %s, transform = 0 })' % (json.dumps('desc:' + display['description']), json.dumps(display['mode']),
                                                        display['x'], display['y'], json.dumps(display['scale'])))
-    return (f'{MARKER}: landscape while streaming, removed when the stream ends.\n'
+    if mirror or off:
+        rules.append('  if capture then')
+        for display in mirror:
+            rules.append('    hl.monitor({ output = %s, mode = %s, position = "auto", scale = %s, transform = 0, mirror = capture })'
+                         % (json.dumps('desc:' + display['description']), json.dumps(display['mode']), json.dumps(display['scale'])))
+        for description in off:
+            rules.append('    hl.monitor({ output = %s, disabled = true })' % json.dumps('desc:' + description))
+        rules.append('  end')
+    return (f'{MARKER}: stream layout, removed when the stream ends.\n'
             f'if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") == {json.dumps(signature)} then\n'
-            f'  local landscape, others = {names}, false\n'
+            f'  local landscape, unused, capture, others = {names}, {unused}, nil, false\n'
             '  for _, m in ipairs(hl.get_monitors()) do\n'
-            '    if not landscape[m.description] and not m.disabled then others = true end\n'
+            f'    if m.description == {json.dumps(config["capture"])} and not m.disabled then capture = m.name end\n'
+            '  end\n'
+            '  for _, m in ipairs(hl.get_monitors()) do\n'
+            '    if not landscape[m.description] and not m.disabled and not (capture and unused[m.description]) then others = true end\n'
             '  end\n'
             f'  local dx, dy = 0, 0\n'
             f'  if not others then dx, dy = {first["x"]}, {first["y"]} end\n'
@@ -239,6 +272,13 @@ def focus_capture(signature, config):
         hyprctl(signature, 'eval', f'hl.dispatch(hl.dsp.focus({{ monitor = {json.dumps(capture["name"])} }}))')
 
 
+def leftover_displays(signature, config):
+    """Monitors that should be off or mirrored but still show their own desktop."""
+    unused = {d['description'] for d in config.get('mirror', [])} | set(config.get('off', []))
+    return [m['name'] for m in monitors(signature) if m.get('description') in unused
+            and not m.get('disabled') and m.get('mirrorOf', 'none') == 'none']
+
+
 def owned_toggle(path):
     try:
         return path.read_text().startswith(MARKER)
@@ -274,6 +314,9 @@ def prepare():
                 path.write_text(text)
                 hyprctl(signature, 'reload')
             log('landscape applied' if wait_for(signature, config, True) else 'landscape not confirmed')
+            leftover = leftover_displays(signature, config)
+            if leftover:
+                log('still showing their own desktop: ' + ', '.join(leftover))
             focus_capture(signature, config)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         log(f'could not apply landscape: {error}')
@@ -300,6 +343,100 @@ def finish():
         return True
 
 
+# -- Lock screen (Lock Explorer's power modes, as ha-screen uses them)
+
+def lock_call(*args):
+    env = dict(os.environ, LC_ALL='C.UTF-8')
+    try:
+        out = subprocess.run(['omarchy-shell', 'lock', *args], env=env, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ''
+    lines = out.stdout.strip().splitlines()
+    return lines[-1] if out.returncode == 0 and lines else ''
+
+
+def lock_status():
+    try:
+        status = json.loads(lock_call('status'))
+    except ValueError:
+        return None
+    return status if isinstance(status, dict) else None
+
+
+def capture_lit(attempts=25):
+    try:
+        config, signature = load_config(), hypr_signature()
+        if not config or not signature:
+            return False
+        for attempt in range(attempts):
+            if attempt:
+                time.sleep(0.4)
+            if any(m.get('description') == config['capture'] and not m.get('disabled') and m.get('dpmsStatus')
+                   for m in monitors(signature)):
+                return True
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        log(f'could not read the monitors: {error}')
+    return False
+
+
+class LockHold:
+    """Keeps the side monitors lit on a locked PC while a stream needs them.
+
+    The PC stays locked throughout, and the mode found before is put back.
+    Unlocking clears the mode by itself.
+    """
+
+    def __init__(self, status=lock_status, call=lock_call, clock=time.monotonic):
+        self.status, self.call, self.clock = status, call, clock
+        self.previous = None
+        self.deadline = None
+
+    def _hold(self, status):
+        mode = status.get('powerMode') or 'normal'
+        if mode == 'sides-awake':
+            return True
+        if self.call('setPowerMode', 'sides-awake') != 'ok':
+            log('the lock screen did not light the side monitors')
+            return False
+        self.previous = mode
+        return True
+
+    def wake(self):
+        """A launch found no monitor: light them for the next attempt."""
+        status = self.status()
+        if not status or not status.get('requested'):
+            return False
+        if not self._hold(status):
+            return False
+        self.deadline = self.clock() + RETRY_SECONDS
+        return True
+
+    def tick(self, connected):
+        if not connected and self.previous is None:
+            return
+        status = self.status()
+        if not status:
+            return
+        if not status.get('requested'):
+            self.previous = self.deadline = None
+        elif connected:
+            self.deadline = None
+            # `off` was asked for explicitly during the stream; leave it.
+            if status.get('powerMode') != 'off':
+                self._hold(status)
+        elif self.deadline is not None and self.clock() >= self.deadline:
+            self.release()
+
+    def release(self):
+        previous, self.previous, self.deadline = self.previous, None, None
+        if previous is None:
+            return
+        status = self.status()
+        # Someone may have picked another mode meanwhile; keep theirs.
+        if status and status.get('requested') and status.get('powerMode') == 'sides-awake':
+            self.call('setPowerMode', previous)
+
+
 # -- Watching the host
 
 def app_running():
@@ -323,12 +460,19 @@ class Watcher:
         self.grace, self.clock = grace, clock
         self.connected = False
         self.deadline = None
+        self.no_display = False
 
     def line(self, text):
         if 'CLIENT CONNECTED' in text:
             self.connected, self.deadline = True, None
         elif 'CLIENT DISCONNECTED' in text:
             self.connected, self.deadline = False, self.clock() + self.grace
+        elif NO_DISPLAY in text and not self.connected:
+            self.no_display = True
+
+    def launch_failed(self):
+        failed, self.no_display = self.no_display, False
+        return failed
 
     def expired(self):
         if self.deadline is not None and not self.connected and self.clock() >= self.deadline:
@@ -373,6 +517,8 @@ def watch():
     follow = subprocess.Popen(['journalctl', '--user', '-u', UNIT, '-o', 'cat', '-f', '-n', '0'],
                               stdout=subprocess.PIPE, text=True)
     next_check = time.monotonic() + IDLE_CHECK_SECONDS
+    hold = LockHold()
+    next_lock_check = 0
     while True:
         ready, _, _ = select.select([follow.stdout], [], [], 5)
         if ready:
@@ -380,8 +526,15 @@ def watch():
             if not text:
                 raise SystemExit('journal follower ended')
             watcher.line(text)
+        if watcher.launch_failed() and load_config() and hold.wake():
+            log('locked PC: side monitors lit, start the stream again' if capture_lit()
+                else 'locked PC: the streamed monitor did not light')
         if watcher.expired():
             on_grace_expired()
+            hold.release()
+        if time.monotonic() >= next_lock_check:
+            next_lock_check = time.monotonic() + LOCK_CHECK_SECONDS
+            hold.tick(watcher.connected)
         if time.monotonic() >= next_check:
             next_check = time.monotonic() + IDLE_CHECK_SECONDS
             check_connector(watcher)
