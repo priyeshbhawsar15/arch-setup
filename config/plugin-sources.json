@@ -7,7 +7,7 @@
   "install-fluentbird.sh": {"source": "https://github.com/Deathbyteacup/fluentbird.git", "pin": "aec46b35aebde03c0da5575fa54692c3eac09585"},
   "install-hyprmoncfg.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-hyprmoncfg.git", "pin": "6c5d2018ab9827efb936845b635bbbdfb7de93bd"},
   "install-lock-explorer.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-lock-explorer.git", "pin": "492928d178a4e35e975cd4be5c17675383559b0a"},
-  "install-omaland.sh": {"source": "https://github.com/priyeshbhawsar15/omaland.git", "pin": "853f340b33538dd12f3c68606e3cbb9d629b10e6"},
+  "install-omaland.sh": {"source": "https://github.com/priyeshbhawsar15/omaland.git", "pin": "8a9866dad141275c331d5a127fc5aefd6ec31a58"},
   "install-calendar.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-calendar.git", "pin": "d4d452d4fb801461bc517187ab0d551460c9b460"},
   "install-omniroute-quota.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git", "pin": "ccea0a824f502a163a1354655fc9e146af6f2235"},
   "install-system-metrics.sh": {"source": "https://github.com/priyeshbhawsar15/omarchy-system-metrics.git", "pin": "e8cbd011eef35883e79d20e334a324b3e69faec8"},
