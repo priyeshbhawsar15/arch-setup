@@ -11,7 +11,7 @@ feature_lifecycle "$0" "$@"
 plugin_id="bobbynicholas.omaland"
 plugin_url="https://github.com/priyeshbhawsar15/omaland.git"
 upstream_url="https://github.com/bobby-nicholas/omaland.git"
-plugin_commit="853f340b33538dd12f3c68606e3cbb9d629b10e6"
+plugin_commit="8a9866dad141275c331d5a127fc5aefd6ec31a58"
 plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 
 menu_file="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
