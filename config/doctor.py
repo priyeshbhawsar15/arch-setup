@@ -193,6 +193,9 @@ def inspect(preflight=False, dotfiles=None, profile_path=None):
             if name == 'install-t3-planner-executor.sh' and os.environ.get('T3_PLANNER_EXECUTOR_HELPER'):
                 good = os.access(os.environ['T3_PLANNER_EXECUTOR_HELPER'], os.X_OK)
             add('application:' + name, 'ok' if good else 'error', 'Executable is available.' if good else 'Selected application executable is missing.')
+        if name == 'install-heic-support.sh':
+            good = command(['pacman', '-Q', 'kimageformats', 'libheif'])[0] == 0
+            add('readiness:heic', 'ok' if good else 'error', 'HEIC photo packages are installed.' if good else 'Run ./install-heic-support.sh; HEIC photos cannot open without kimageformats and libheif.')
         if metadata.get('plugin'):
             identity = metadata['plugin']
             target = Path.home() / '.config/omarchy/plugins' / identity

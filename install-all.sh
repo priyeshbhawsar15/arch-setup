@@ -13,6 +13,7 @@ installers=(
   install-zen.sh
   install-thunderbird.sh
   install-fluentbird.sh
+  install-heic-support.sh
   install-stow.sh
   install-hermes-desktop.sh
   install-codex.sh
