@@ -10,7 +10,7 @@ SPLASH = Path("/usr/share/omarchy/default/splash")
 GREETD = Path("/etc/greetd/config.toml")
 HASHES = {
     "greeter": "757cc9cf9638491e10bff13a2b578fb920886bdbe6b245f1a78f35d62c5aa82d",
-    "greeter.lua": "9e52f7d058907bfb97e4da73f31754eb6be6a1f608d94702771e6340978abf8f",
+    "greeter.lua": "e07c67efec43673e50efd38bd5c41e2632db31b757162029fa45230b8a5f871d",
     "ui/greeter.qml": "7efbf6ad3e183836bee11bfff9a4af5e27350fe0e1422688039e5683ae18092d",
 }
 
