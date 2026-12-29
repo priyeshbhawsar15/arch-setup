@@ -14,7 +14,7 @@ The [safe application profile's real VM acceptance](docs/reviews/vm-acceptance.m
 
 ## Current monitor assignments
 
-`monitor-layout.json` is the source of display identities and feature assignments. `main` matches the Microstep OLED, `side_left` matches the Lenovo ending in `0x01010101`, and `side_right` matches the Lenovo ending in `0x59333830`. Today these resolve to DP-6, DP-5 and DP-4 respectively; connector names are discovered, not monitor identities. `lockDisable` names the roles whose monitors drop their link after DPMS off (both Lenovos); once every output is dark the lock disables them as outputs, so they switch off properly instead of reconnecting. The optional `lockKeepLink` would instead keep a role powered under black; a role cannot be in both.
+`monitor-layout.json` is the source of display identities and feature assignments. `main` matches the Microstep OLED, `side_left` matches the Lenovo ending in `0x01010101`, and `side_right` matches the Lenovo ending in `0x59333830`. Since the 2026-12-28 cable swap these resolve to DP-4, DP-6 and DP-5 respectively; connector names are discovered, not monitor identities. After moving cables, rerun `./install-monitor-layout.sh`: it rewrites each widget's `targetScreen` and the Lock Explorer outputs. Connector names in older notes and verification records below predate the swap. `lockDisable` names the roles whose monitors drop their link after DPMS off (both Lenovos); once every output is dark the lock disables them as outputs, so they switch off properly instead of reconnecting. The optional `lockKeepLink` would instead keep a role powered under black; a role cannot be in both.
 
 The two Lenovos run at `1920x1080@74.97`, their own reduced-blanking EDID timing, not `1920x1080@60`, so that they get full-range colour. They are HDMI monitors on DP→HDMI adapters. For an HDMI sink, the amdgpu driver (kernel 7.3) leaves `Broadcast RGB` at `Automatic`, which sends limited-range RGB (16–235) for any mode whose timing matches a CEA TV format. 1080p60 is CEA VIC 16. These monitors show limited range as full range, so black looks grey and the picture looks washed out. Hyprland/aquamarine doesn't set `Broadcast RGB`, and the 74.97 Hz timing has no VIC, so the driver sends full-range sRGB instead. To check, read `/sys/kernel/debug/dri/<amdgpu>/crtc-N/amdgpu_current_colorspace` as root: it reads `sRGB` at full range and fails with "No such device" at limited range. The Sunshine landscape layout reuses these modes. A hyprmoncfg profile saved earlier with `@60` overrides this policy and brings the washed-out look back, so save its side displays at 74.97 Hz too.
 
@@ -50,7 +50,7 @@ The blur is a Hyprland layer rule, not part of the plugin. Each widget's install
 
 ## Side-monitor widget grid
 
-DP-4 (the right-hand portrait display, 1080×1920) holds two columns of 390px cards, flush with its edges behind a 16px gutter, with exact 16px gaps between cards. The left column holds things to glance at, the right column things to act on. Each plugin sets its own top in plain pixels, so the grid does not drift with Omarchy's spacing scale:
+The `side_right` display (the right-hand portrait, 1080×1920) holds two columns of 390px cards, flush with its edges behind a 16px gutter, with exact 16px gaps between cards. The left column holds things to glance at, the right column things to act on. Each plugin sets its own top in plain pixels, so the grid does not drift with Omarchy's spacing scale:
 
 | Column | Widget | Top (y) | Notes |
 | --- | --- | --- | --- |
@@ -60,7 +60,7 @@ DP-4 (the right-hand portrait display, 1080×1920) holds two columns of 390px ca
 | Right | AI Quota | 56 | `topMargin` in `omniroute-quota.json`; about 631px tall with four providers |
 | Right | Home Assistant | 703 | 16px below AI Quota; a numeric `topMargin` overrides |
 
-Both columns start at y 56, just under the bar. Left-column widgets auto-hide into the left edge and right-column ones into the right. A card whose height changes must move the cards below it in their own repositories. Obsidian Tasks has DP-5 (the left portrait display) to itself, anchored bottom-left behind the same 16px gutter.
+Both columns start at y 56, just under the bar. Left-column widgets auto-hide into the left edge and right-column ones into the right. A card whose height changes must move the cards below it in their own repositories. Obsidian Tasks has `side_left` (the left portrait display) to itself, anchored bottom-left behind the same 16px gutter.
 
 ## OWE span groups (`owe-span`)
 
@@ -383,12 +383,12 @@ Provides a Google Calendar integration and clock/date bar widget in the center s
 - **Type:** Original plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-omniroute-quota.git`
-- **Pinned commit:** `ccea0a824f502a163a1354655fc9e146af6f2235`
+- **Pinned commit:** `d716f838222b25a688da81a8ea4ad2fe3cb0aa27`
 - **Local modifications:** None. The plugin repository maintains the Omarchy collector adapter, the Claude Code fallback, the glass ring-card layout, the edge-docked collapse fix and the hotplug window lifecycle.
 
 ### Behavior and controls
 
-Provides a live AI plan limits desktop HUD at the top of the right-hand column of the [side-monitor widget grid](#side-monitor-widget-grid) on `DP-4`, above Home Assistant.
+Provides a live AI plan limits desktop HUD at the top of the right-hand column of the [side-monitor widget grid](#side-monitor-widget-grid) on the `side_right` display, above Home Assistant.
 
 The numbers come from Omarchy's own agent usage collectors, the commands its built-in agents panel reads, run with `--limits-only`:
 
@@ -404,7 +404,8 @@ The numbers come from Omarchy's own agent usage collectors, the commands its bui
 - **Look:** a glass card titled "Agent limits" (see [Glass desktop widgets](#glass-desktop-widgets)) subtitled "Showing % left", with the four providers stacked as full-width panels. Each panel shows the provider and plan, then one line per limit window ("5-hour", "Weekly" or "Monthly"): when it resets, and "N% left", over a bar that is full when the window is untouched and shrinks as it is used. Bars and low values turn to the warning colour at 10% left and the urgent colour when exhausted. A provider that is not signed in is dimmed with the reason underneath.
 - **Refresh:** startup and the refresh button run every collector. 30-second background polls reuse the last reading until `refreshIntervalSeconds` (default 120, minimum 60) has passed.
 - **Dependencies:** Omarchy's agent usage collectors (part of Omarchy) and a sign-in for each card you want filled. `./doctor.sh` reports `readiness:ai-quota`: an error if the collectors are missing, pending if no sign-in file exists. It checks file presence only and never opens credentials.
-- **Configuration:** `~/.config/omarchy/omniroute-quota.json` (refresh interval, position, dimensions). Fresh installs seed only `refreshIntervalSeconds`. The installer removes the retired OmniRoute `endpoint`/`token` keys from an existing configuration, backing the previous file up under `~/.local/state/arch-setups/`, and ignores those keys in a `--settings` file. Other existing keys are preserved.
+- **Target screen:** `targetScreen` in the configuration below names the output and applies live; the monitor layout installer sets it. If that output is absent, the second screen, then the first, is used.
+- **Configuration:** `~/.config/omarchy/omniroute-quota.json` (target screen, refresh interval, position, dimensions). Fresh installs seed only `refreshIntervalSeconds`. The installer removes the retired OmniRoute `endpoint`/`token` keys from an existing configuration, backing the previous file up under `~/.local/state/arch-setups/`, and ignores those keys in a `--settings` file. Other existing keys are preserved.
 - **CLI helper:** `omniroute-quota {refresh|fetch|status|config}`.
 - **Controls:** Pin overlays the card above apps; Auto-Hide slides it into the right display edge, leaving the same 14px hover target and 6×80px accent handle as the task widget. Both preferences persist in `~/.local/state/omarchy/omniroute-quota/settings.json`. The refresh button sits beside them in the header.
 - **Blur:** `~/.local/state/omarchy/toggles/hypr/widget-glass-omniroute-quota.lua` for the `omniroute-quota-hud` layer.
@@ -446,18 +447,19 @@ A glass card titled "System" at the foot of the left column of the [side-monitor
 - **Type:** Original plugin, maintained in its own repository.
 - **Original upstream URL:** Not applicable; this is the original plugin repository.
 - **Installation source:** `https://github.com/priyeshbhawsar15/omarchy-weather-widget.git`
-- **Pinned commit:** `cdf7ee6af8935992677f16b15c1ada99f06f0e55`
+- **Pinned commit:** `eed5061d9575634df94d3a0748135eab5883bef7`
 - **Local modifications:** None.
 
 ### Behavior and controls
 
-A glass weather card in the left column of the [side-monitor widget grid](#side-monitor-widget-grid) on `DP-4`, between the photo frame and System (see [Glass desktop widgets](#glass-desktop-widgets)). Displays:
+A glass weather card in the left column of the [side-monitor widget grid](#side-monitor-widget-grid) on the `side_right` display, between the photo frame and System (see [Glass desktop widgets](#glass-desktop-widgets)). Displays:
 
 - **Header:** the place, then the condition, humidity (󰖎) and wind (󰖝) on one line.
 - **Now:** the temperature large beside a Material weather glyph for the condition (clear, partly cloudy, cloudy, fog, rain, snow, thunderstorm).
 - **Next:** three tiles for the readings three, six and nine hours ahead.
 - **Honest failures:** a failed check keeps the last real reading, marked "last known", or shows "Weather unavailable" when there is none. It never shows invented weather.
 
+- **Target screen:** `targetScreen` in the configuration below names the output and applies live; the monitor layout installer sets it. If that output is absent, the second screen, then the first, is used.
 - **Configuration:** `~/.config/omarchy/weather-widget.json`. Respects Omarchy's location settings in `~/.local/state/omarchy/settings/weather.json` or auto-detects city coordinates via Open-Meteo API.
 - **CLI helper:** `weather-widget {refresh|status|config}`.
 - **Controls:** Header Auto-Hide (`󰘖` / `󱊒`) and Pin (`󰐃` / `󰤱`) buttons slide the card into the left edge or move it above applications; settings persist in `~/.local/state/omarchy/weather-widget/settings.json`. The collapsed card leaves the same edge target and vertical accent handle as the task widget. Its position is fixed by the grid; the legacy `position` and `topMargin` keys in its configuration are ignored.
