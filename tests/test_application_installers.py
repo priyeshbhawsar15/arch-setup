@@ -186,6 +186,38 @@ esac''')
 
 
 
+class HeicSupportTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.calls = self.base / "calls"
+        fake = self.base / "bin"
+        fake.mkdir()
+        # pacman -Q succeeds only when every named package is installed.
+        for name, body in {
+            "pacman": f'shift; for p in "$@"; do [[ -e "{self.base}/pkg-$p" ]] || exit 1; done',
+            "omarchy": f'echo "$*" >> "{self.calls}"; shift 2; for p in "$@"; do touch "{self.base}/pkg-$p"; done',
+        }.items():
+            (fake / name).write_text("#!/bin/bash\n" + body + "\n")
+            (fake / name).chmod(0o755)
+        self.env = dict(os.environ, HOME=str(self.base), PATH=f"{fake}:{os.environ['PATH']}")
+
+    def run_installer(self):
+        return subprocess.run(["bash", str(ROOT / "install-heic-support.sh")], env=self.env,
+                              capture_output=True, text=True)
+
+    def test_installs_decoder_when_only_the_image_plugin_exists_then_is_idempotent(self):
+        (self.base / "pkg-kimageformats").touch()
+        first = self.run_installer()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(self.calls.read_text(), "pkg add kimageformats libheif\n")
+        second = self.run_installer()
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertIn("already installed", second.stdout)
+        self.assertEqual(self.calls.read_text().count("\n"), 1)
+
+
 class HermesDesktopTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

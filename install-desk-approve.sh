@@ -18,7 +18,13 @@ case $action in
   --status)
     log "Desk Approve files current: $current"
     log "Desk Approve web service: $(systemctl is-active desk-approve.service || true)"
-    if [[ -e /etc/desk-approve/greetd.managed ]]; then log 'Phone requests enabled.'; fi
+    if [[ -e /etc/desk-approve/greetd.managed ]]; then
+      log 'Phone requests enabled.'
+      # The greeter wrapper makes the same check and starts the stock greeter on a mismatch.
+      if ! sha256sum --status -c "$base/stock.sha256" 2>/dev/null; then
+        log 'Login screen: phone requests are OFF because Omarchy changed its greeter. Review it, then run ./install-desk-approve.sh --phone.'
+      fi
+    fi
     for name in omarchy-login omarchy-lock-password; do
       if [[ -f /etc/desk-approve/passkey.json ]] && cmp -s "/etc/desk-approve/$name.managed" "/etc/pam.d/$name"; then
         log "$name: paired and configured"

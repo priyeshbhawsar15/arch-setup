@@ -34,6 +34,7 @@ def load(name):
 
 relay = load("relay")
 manage = load("manage")
+screens = load("screens")
 LOCK = "omarchy-lock-password"
 LOGIN = "omarchy-login"
 CODE = "12345678"
@@ -363,6 +364,18 @@ class InstallerTests(unittest.TestCase):
                          b"account   include                     greetd",
                          b"session   include                     greetd"):
             self.assertIn(expected, stacks[LOGIN])
+
+    @unittest.skipUnless(screens.SPLASH.is_dir(), "requires Omarchy's login screen")
+    def test_installed_greeter_is_reviewed_and_adapts(self):
+        # Fails after an Omarchy update changes the greeter: phone sign-in then
+        # falls back to the stock login screen until the change is reviewed.
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Path(tmp)
+            screens.render(SRC, lib, manage.atomic)
+            self.assertIn("/run/desk-approve/screen", (lib / "ui/greeter.qml").read_text())
+            self.assertIn(f"quickshell --path {lib}/ui/greeter.qml", (lib / "greeter.lua").read_text())
+            self.assertIn(f"--config {lib}/greeter.lua", (lib / "greeter").read_text())
+            subprocess.run(["/usr/bin/sha256sum", "--status", "-c", lib / "stock.sha256"], check=True)
 
     def test_unknown_stack_refused(self):
         with tempfile.TemporaryDirectory() as d, patch.object(manage, "PAM", Path(d)):
