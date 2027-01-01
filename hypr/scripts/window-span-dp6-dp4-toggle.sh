@@ -57,8 +57,12 @@ require_command jq
 active_window="$(hyprctl -j activewindow)"
 address="$(jq -er '.address' <<<"$active_window")" || fail "No active window to span"
 state_file="$state_dir/${address#0x}.json"
+# bindings.lua keeps windows with this tag in place across workspace switches.
+readonly span_tag="window-span"
 
-if [[ -f "$state_file" ]]; then
+# Hyprland reuses addresses, so a file left by a closed window can match a new
+# one. Only the tag, which lives and dies with the window, proves it is spanned.
+if [[ -f "$state_file" ]] && jq -e --arg tag "$span_tag" '(.tags // []) | index($tag) != null' <<<"$active_window" >/dev/null; then
   saved_window="$(jq -e . "$state_file")" || fail "Saved window span state is invalid"
 
   current_pinned="$(jq -r '.pinned' <<<"$active_window")"
@@ -69,6 +73,9 @@ if [[ -f "$state_file" ]]; then
   saved_pinned="$(jq -r '.pinned' <<<"$saved_window")"
   saved_fullscreen="$(jq -er '.fullscreen' <<<"$saved_window")"
   saved_fullscreen_client="$(jq -er '.fullscreenClient' <<<"$saved_window")"
+
+  # Untag first so the span guard does not undo the moves below.
+  dispatch "hl.dsp.window.tag({ tag = \"-$span_tag\" })"
 
   # Geometry changes require leaving fullscreen first.
   dispatch 'hl.dsp.window.fullscreen_state({ internal = 0, client = 0, action = "set" })'
@@ -83,6 +90,8 @@ if [[ -f "$state_file" ]]; then
 
   if [[ "$current_workspace" != "$saved_workspace" ]]; then
     dispatch "hl.dsp.window.move({ workspace = \"$saved_workspace\", follow = false })"
+    # That workspace may be hidden; the steps below act on the focused window.
+    dispatch "hl.dsp.focus({ window = \"address:$address\" })"
   fi
 
   if [[ "$saved_floating" == "true" ]]; then
@@ -143,4 +152,5 @@ dispatch "hl.dsp.window.move({ x = $canvas_x, y = $canvas_y, relative = false })
 if [[ "$(jq -r '.pinned' <<<"$active_window")" == "false" ]]; then
   dispatch 'hl.dsp.window.pin({ action = "set" })'
 fi
+dispatch "hl.dsp.window.tag({ tag = \"+$span_tag\" })"
 dispatch "hl.dsp.focus({ window = \"address:$address\" })"

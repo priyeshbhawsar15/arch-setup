@@ -222,5 +222,42 @@ class CaptureCheck(unittest.TestCase):
             self.assertEqual(self.helper.capture_check(timeout=0.05, poll=0), 0)
 
 
+class ModePicker(unittest.TestCase):
+    def setUp(self):
+        self.helper = load()
+
+    def choose(self, state, label=None, returncode=0):
+        """Answer the menu with the row starting with label; returns (command, rows shown)."""
+        shown = []
+
+        def menu(cmd, **_):
+            shown.extend(cmd[2:cmd.index('--')])
+            row = next((r.split('\t', 1)[1] for r in shown if label and r.split('\t')[1].startswith(label)), '')
+            return subprocess.CompletedProcess(cmd, returncode, row + '\n' if row else '', '')
+        with mock.patch.object(self.helper.subprocess, 'run', menu):
+            return self.helper.pick(state), shown
+
+    def test_each_row_runs_its_mode_and_marks_the_current_one(self):
+        state = {'mapping': 'average', 'profile': 'work', 'auto': False}
+        for label, command in {'Auto': 'auto', 'Movie': 'movie', 'Game': 'game', 'Work': 'work', 'Off': 'off'}.items():
+            self.assertEqual(self.choose(state, label)[0], ['profile', command])
+        command, rows = self.choose(state, 'Match')
+        self.assertEqual(command, ['mapping', 'spatial'])
+        self.assertEqual([r.split('\t')[1] for r in rows if '(current)' in r], ['Work (current)'])
+
+    def test_auto_is_current_whatever_profile_it_resolved_to(self):
+        _, rows = self.choose({'mapping': 'spatial', 'profile': 'game', 'auto': True})
+        self.assertEqual([r.split('\t')[1] for r in rows if '(current)' in r], ['Auto (current)'])
+
+    def test_dismissing_changes_nothing(self):
+        state = {'mapping': 'average', 'profile': 'work', 'auto': False}
+        with mock.patch.object(self.helper.sys, 'argv', ['ambilight', 'pick']), \
+                mock.patch.object(self.helper, 'load_state', return_value=state), \
+                mock.patch.object(self.helper.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1, '', '')), \
+                mock.patch.object(self.helper, 'run_command') as run:
+            self.helper.main()
+        run.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

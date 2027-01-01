@@ -9,6 +9,7 @@
   ambilight profile auto|movie|game|work|off|cycle
                                         movie: black-bar detection on; game: off; work: all zones back to normal WLED;
                                         off: everything back to normal WLED; auto: picked from what is fullscreen
+  ambilight pick                        choose a mode from an Omarchy menu (the "Ambilight" app entry)
   ambilight watch                       daemon: follows Hyprland fullscreen + gaming-mode
   ambilight test monitor|window|bed     light LED 0 green, corners blue, last LED red (pauses HyperHDR output)
   ambilight setup-db                    (HyperHDR stopped) create the instances and reconcile the settings
@@ -525,9 +526,52 @@ def notify(text):
     subprocess.run(["notify-send", "-a", "Ambilight", "Ambilight", text], capture_output=True)
 
 
+# Picker rows: icon, label, explanation, and the command each one runs.
+MODES = [
+    ("\U000f0068", "Auto", "Follows what is fullscreen on the main monitor", ["profile", "auto"]),
+    ("\U000f0381", "Movie", "Lights follow the picture, ignoring black bars", ["profile", "movie"]),
+    ("\U000f0eb5", "Game", "Lights follow the whole picture", ["profile", "game"]),
+    ("\U000f00d6", "Work", "Lights return to their own WLED presets", ["profile", "work"]),
+    ("\U000f0425", "Off", "Same as Work, for when you want it to stay off", ["profile", "off"]),
+]
+MAPPINGS = {
+    "spatial": ("\U000f0379", "Match picture sides", "Window and bed lights show their side of the picture", ["mapping", "spatial"]),
+    "average": ("\U000f0765", "One room colour", "Window and bed lights show the average colour", ["mapping", "average"]),
+}
+
+
+def pick(st):
+    """Ask for a mode in an Omarchy menu; returns the command to run, or None when dismissed."""
+    current = "auto" if st.get("auto", True) else st.get("profile")
+    rows = [(icon, label + (" (current)" if cmd[1] == current else ""), text, cmd) for icon, label, text, cmd in MODES]
+    # Only the mapping that is not in use: choosing one restarts HyperHDR.
+    rows.append(MAPPINGS["average" if st["mapping"] == "spatial" else "spatial"])
+    r = subprocess.run(["omarchy-menu-select", "Ambilight", *("\t".join(row[:3]) for row in rows), "--", "--width", "560"],
+                       capture_output=True, text=True)
+    if r.returncode > 1:
+        notify("Could not open the mode picker")
+        sys.exit(r.returncode)
+    return {f"{label}\t{text}": cmd for _, label, text, cmd in rows}.get(r.stdout.rstrip("\n"))
+
+
 def main():
     a = sys.argv[1:]
     st = load_state()
+    if a == ["pick"]:
+        a = pick(st)
+        if a is None:
+            return
+        st = load_state()
+        try:
+            run_command(a, st)
+        except (OSError, subprocess.CalledProcessError) as e:
+            notify("Could not change mode: HyperHDR is not responding")
+            sys.exit(f"ambilight: {e}")
+    else:
+        run_command(a, st)
+
+
+def run_command(a, st):
     if not a or a[0] in ("-h", "--help", "help"):
         print(__doc__.strip())
     elif a[0] == "status":

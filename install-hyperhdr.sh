@@ -15,6 +15,7 @@ package_sha256="6815643c5de17419ad4dc0c022f1798e154a4d94cd2754914c61415bf1200109
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 helper="$HOME/.local/bin/ambilight"
 picker="$HOME/.local/bin/ambilight-share-picker"
+desktop_entry="${XDG_DATA_HOME:-$HOME/.local/share}/applications/ambilight.desktop"
 xdph_conf="$config_home/hypr/xdph.conf"
 default_picker=hyprland-preview-share-picker
 unit_dir="$config_home/systemd/user"
@@ -66,6 +67,8 @@ case "${1:-}" in
     # Stopping HyperHDR hands every WLED back to its own preset (restoreOriginalState).
     systemctl --user disable --now ambilight-watch.service hyperhdr.service 2>/dev/null || true
     restore_xdph_picker
+    # The launcher entry only makes sense while HyperHDR runs; enabling puts it back.
+    if grep -qs 'Managed by arch-setups' "$desktop_entry"; then rm -f -- "$desktop_entry"; fi
     if [[ "$1" == --remove ]]; then
       backup="$(backup_feature_paths hyperhdr-remove "$helper" "$picker" "${units[@]/#/$unit_dir/}" "$layout" "$state" "$(dirname -- "$database")")"
       rm -f -- "$helper" "$picker" "${units[@]/#/$unit_dir/}"
@@ -101,8 +104,8 @@ elif [[ "$installed_version" != "$package_version" ]]; then
 fi
 
 # 2. Helper and user units: refuse foreign files, back up owned ones before updating.
-targets=("$helper" "$picker" "${units[@]/#/$unit_dir/}")
-sources=("$SCRIPT_DIR/ambilight/ambilight.py" "$SCRIPT_DIR/ambilight/share-picker.py" "${units[@]/#/$SCRIPT_DIR/ambilight/}")
+targets=("$helper" "$picker" "$desktop_entry" "${units[@]/#/$unit_dir/}")
+sources=("$SCRIPT_DIR/ambilight/ambilight.py" "$SCRIPT_DIR/ambilight/share-picker.py" "$SCRIPT_DIR/ambilight/ambilight.desktop" "${units[@]/#/$SCRIPT_DIR/ambilight/}")
 for target in "${targets[@]}"; do
   [[ ! -L "$target" ]] || { log "Refusing symlink: $target"; exit 1; }
   if [[ -e "$target" ]] && ! grep -q 'Managed by arch-setups' "$target"; then
@@ -115,9 +118,10 @@ for i in "${!targets[@]}"; do
 done
 if [[ "$deploy" == true ]]; then
   backup_feature_paths hyperhdr-update "${targets[@]}" >/dev/null
-  mkdir -p -- "$(dirname -- "$helper")" "$unit_dir"
+  mkdir -p -- "$(dirname -- "$helper")" "$unit_dir" "$(dirname -- "$desktop_entry")"
   install -m 755 "$SCRIPT_DIR/ambilight/ambilight.py" "$helper"
   install -m 755 "$SCRIPT_DIR/ambilight/share-picker.py" "$picker"
+  install -m 644 "$SCRIPT_DIR/ambilight/ambilight.desktop" "$desktop_entry"
   for unit in "${units[@]}"; do install -m 644 "$SCRIPT_DIR/ambilight/$unit" "$unit_dir/$unit"; done
   systemctl --user daemon-reload
   changed=true
@@ -174,4 +178,4 @@ if [[ "$changed" == false ]]; then log 'HyperHDR ambilight already installed.'; 
 if ! sqlite3 -readonly "$database" "select 1 from auth where length(portal_token) > 0" 2>/dev/null | grep -q 1; then
   log 'Pending: HyperHDR has not captured yet; it selects the main OLED itself once it starts.'
 fi
-log 'Keys: Super+Alt+A toggles spatial/average mapping, Super+Ctrl+Alt+A cycles profiles. See ambilight/README.md.'
+log 'App launcher: Ambilight picks a mode. Keys: Super+Alt+A toggles spatial/average mapping, Super+Ctrl+Alt+A cycles profiles. See ambilight/README.md.'
