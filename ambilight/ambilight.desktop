@@ -1,0 +1,11 @@
+# Managed by arch-setups: installed by install-hyperhdr.sh.
+[Desktop Entry]
+Type=Application
+Name=Ambilight
+Comment=Choose the room light mode
+Exec=ambilight pick
+TryExec=ambilight
+Icon=hyperhdr
+Terminal=false
+Categories=Utility;
+Keywords=wled;lights;led;hyperhdr;mode;movie;game;

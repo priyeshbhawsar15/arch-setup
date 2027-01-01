@@ -24,6 +24,10 @@ strip starts at the head of the bed. Counts, start corners, hosts and power limi
 | Super + Alt + A | `ambilight mapping toggle` | **spatial** (each zone mirrors its side of the image) ⇄ **average** (window and bed curtain show the screen average; the monitor stays spatial). Restarts HyperHDR, about 3 s. |
 | Super + Ctrl + Alt + A | `ambilight profile cycle` | auto → movie → game → work → off |
 
+**From the app launcher:** open **Ambilight** (also found by typing `wled` or `lights`) and choose a
+mode: Auto, Movie, Game, Work or Off. The one in use is marked. The last row switches the mapping.
+It runs `ambilight pick`; Escape changes nothing.
+
 Profiles are applied live:
 
 - **movie**: all zones on, black-bar detection on.
@@ -81,7 +85,7 @@ wled-limits [--check]`, `ambilight verify-db`.
 
 - `./install-hyperhdr.sh` installs or reconciles the feature. Reruns report `already installed`.
 - `--disable` stops both services; every WLED returns to its preset and the portal goes back to
-  `hyprland-preview-share-picker`.
+  `hyprland-preview-share-picker`. The launcher entry is removed until the feature is enabled again.
 - `--remove` also backs up and removes the helper, picker and units. The HyperHDR package, its database and
   `layout.json` are kept.
 - The keys are bound only while `~/.local/bin/ambilight` exists.
