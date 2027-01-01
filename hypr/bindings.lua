@@ -24,6 +24,53 @@ o.bind("SUPER + ALT + Q", "Stop wallpaper", "wallpaper-controller stop")
 
 o.bind("SUPER + CTRL + SHIFT + F", "Toggle window span across portrait displays", "~/.config/hypr/scripts/window-span-dp6-dp4-toggle.sh")
 
+-- Hyprland files a focused pinned window under the focused monitor's workspace,
+-- so switching workspace on the main monitor drags a spanned window there. Put
+-- it back until the shortcut ends the span (the script owns the tag).
+do
+  local displaced = {}
+
+  local function is_spanned(window)
+    if not window.pinned then return false end
+    for _, tag in ipairs(window.tags or {}) do
+      if tag == "window-span" then return true end
+    end
+    return false
+  end
+
+  local function overlaps(box, monitor)
+    local width, height = monitor.width / monitor.scale, monitor.height / monitor.scale
+    if monitor.transform % 2 == 1 then width, height = height, width end
+    return box.x < monitor.x + width and box.x + box.w > monitor.x
+      and box.y < monitor.y + height and box.y + box.h > monitor.y
+  end
+
+  local function restore()
+    for address, box in pairs(displaced) do
+      displaced[address] = nil
+      local target = "address:" .. address
+      local window = hl.get_window(target)
+      local connected = false
+      for _, monitor in ipairs(hl.get_monitors()) do
+        connected = connected or overlaps(box, monitor)
+      end
+      if window and is_spanned(window) and connected then
+        hl.dispatch(hl.dsp.window.resize({ window = target, x = box.w, y = box.h, relative = false }))
+        hl.dispatch(hl.dsp.window.move({ window = target, x = box.x, y = box.y, relative = false }))
+      end
+    end
+  end
+
+  -- This fires before the window lands, while its span geometry is still readable.
+  hl.on("window.move_to_workspace", function(window, workspace)
+    if not (window and workspace and workspace.monitor) or not is_spanned(window) then return end
+    local box = { x = window.at.x, y = window.at.y, w = window.size.x, h = window.size.y }
+    if overlaps(box, workspace.monitor) then return end
+    displaced[window.address] = displaced[window.address] or box
+    hl.timer(restore, { timeout = 1, type = "oneshot" })
+  end)
+end
+
 -- Cycle top bar visibility mode (Always show -> Auto-hide -> Disabled)
 hl.unbind("SUPER + SHIFT + SPACE")
 o.bind("SUPER + SHIFT + SPACE", "Cycle top bar visibility mode", "~/.config/hypr/scripts/bar-visibility-mode-toggle.sh")

@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -52,7 +53,8 @@ state = h / 'window.json'
 if not state.exists():
  state.write_text(json.dumps(dict(address='0x123', workspace=dict(name='side:1'),
      floating=os.environ.get('TEST_FLOATING') == '1', pinned=False, fullscreen=0,
-     fullscreenClient=0, at=[2560,0], size=[500,700])))
+     fullscreenClient=0, at=[2560,0], size=[500,700],
+     tags=os.environ.get('TEST_TAGS', '').split())))
 if 'activewindow' in args:
  print(state.read_text())
 elif 'monitors' in args:
@@ -72,6 +74,9 @@ else:
   window['floating'] = not window['floating']
  elif 'window.pin' in command:
   window['pinned'] = not window['pinned']
+ tag = re.search(r'window\\.tag\\(\\{ tag = "([+-])([^"]+)"', command)
+ if tag:
+  window['tags'] = [t for t in window['tags'] if t != tag[2]] + ([tag[2]] if tag[1] == '+' else [])
  state.write_text(json.dumps(window))
  print('ok')
 ''')
@@ -106,6 +111,7 @@ else:
         self.assertEqual(window['size'], [2160, 1920])
         self.assertTrue(window['floating'])
         self.assertTrue(window['pinned'])
+        self.assertEqual(window['tags'], ['window-span'])
         result = self.run_span([])
         self.assertEqual(result.returncode, 0, result.stderr)
         restored = json.loads((self.home / 'window.json').read_text())
@@ -113,6 +119,7 @@ else:
         self.assertEqual(restored['size'], [500, 700])
         self.assertTrue(restored['floating'])
         self.assertFalse(restored['pinned'])
+        self.assertEqual(restored['tags'], [])
 
     def test_changed_ports_and_reversed_positions(self):
         outputs = monitors()
@@ -137,7 +144,66 @@ else:
         self.assertIn('side_right', result.stderr)
         self.assertFalse((self.home / 'dispatches').exists())
 
+    def test_state_left_by_a_closed_window_does_not_block_spanning(self):
+        state = self.home / 'state/omarchy/window-span-dp6-dp4/123.json'
+        state.parent.mkdir(parents=True)
+        state.write_text(json.dumps(dict(workspace='old', floating=True, pinned=False,
+                                        fullscreen=0, fullscreenClient=0, at=[1,2], size=[3,4])))
+        result = self.run_span(monitors())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads((self.home / 'window.json').read_text())['size'], [2160, 1920])
+        self.assertEqual(json.loads(state.read_text())['workspace'], 'side:1')
+
+    def test_restore_follows_window_to_its_original_workspace(self):
+        self.assertEqual(self.run_span(monitors()).returncode, 0)
+        path = self.home / 'window.json'
+        window = json.loads(path.read_text())
+        window['workspace']['name'] = 'main:2'
+        path.write_text(json.dumps(window))
+        (self.home / 'dispatches').unlink()
+        self.assertEqual(self.run_span([]).returncode, 0)
+        dispatches = (self.home / 'dispatches').read_text()
+        moved = dispatches.index('workspace = "side:1"')
+        self.assertLess(moved, dispatches.index('hl.dsp.focus'))
+        self.assertLess(dispatches.index('hl.dsp.focus'), dispatches.index('window.float'))
+
+    @unittest.skipUnless(shutil.which('lua'), 'requires lua')
+    def test_guard_returns_only_spanned_windows_to_the_side_monitors(self):
+        text = (REPO / 'hypr/bindings.lua').read_text()
+        start = text.index('do\n  local displaced')
+        guard = text[start:text.index('\nend\n', start) + 5]
+        result = subprocess.run(['lua', '-'], text=True, capture_output=True, input='''
+local main = {x=0, y=0, width=3840, height=2160, scale=1.6, transform=0}
+local side = {x=2400, y=0, width=1920, height=1080, scale=1, transform=1}
+local monitors, handler, timer, moves = {main, side}, nil, nil, {}
+local window
+hl = {
+  on = function(_, f) handler = f end,
+  timer = function(f) timer = f end,
+  get_window = function() return window end,
+  get_monitors = function() return monitors end,
+  dispatch = function(v) moves[#moves + 1] = v end,
+  dsp = { window = { resize = function(v) return v end, move = function(v) return v end } },
+}
+''' + guard + '''
+local function switch(tags, monitor)
+  timer, moves = nil, {}
+  window = {address="0x1", pinned=true, tags=tags, at={x=2400, y=0}, size={x=2160, y=1920}}
+  handler(window, {monitor=monitor})
+  if timer then timer() end
+  return moves
+end
+local result = switch({"window-span"}, main)
+assert(#result == 2 and result[1].x == 2160 and result[2].x == 2400 and result[2].window == "address:0x1")
+assert(#switch({"window-span"}, side) == 0, "side workspace switches need no repair")
+assert(#switch({"pop"}, main) == 0, "other pinned windows are left alone")
+monitors = {main}
+assert(#switch({"window-span"}, main) == 0, "never restore onto a disconnected display")
+''')
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_restore_does_not_require_monitors(self):
+        self.env['TEST_TAGS'] = 'window-span'
         state = self.home / 'state/omarchy/window-span-dp6-dp4/123.json'
         state.parent.mkdir(parents=True)
         state.write_text(json.dumps(dict(workspace='side:1', floating=False, pinned=False,
